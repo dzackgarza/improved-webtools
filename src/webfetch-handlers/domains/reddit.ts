@@ -2,13 +2,21 @@ import { strict as assert } from "node:assert";
 import { z } from "zod";
 import { hostMatchesDomain, type WebFetchHandlerResult } from "../types.ts";
 
-export const REDDIT_DOMAINS = ["reddit.com", "www.reddit.com", "old.reddit.com", "api.reddit.com", "redd.it"] as const;
+export const REDDIT_DOMAINS = [
+  "reddit.com",
+  "www.reddit.com",
+  "old.reddit.com",
+  "api.reddit.com",
+  "redd.it",
+] as const;
 
 const redditPostIdSchema = z.string().regex(/^[a-z0-9]+$/i);
 const redditSubredditPathSchema = z
   .tuple([z.literal("r"), z.string().min(1), z.literal("comments"), redditPostIdSchema])
   .rest(z.string());
-const redditCommentsPathSchema = z.tuple([z.literal("comments"), redditPostIdSchema]).rest(z.string());
+const redditCommentsPathSchema = z
+  .tuple([z.literal("comments"), redditPostIdSchema])
+  .rest(z.string());
 const redditShortPathSchema = z.tuple([redditPostIdSchema]);
 
 export class RedditCommentTreeUnavailableError extends Error {}
@@ -52,10 +60,7 @@ type ArcticShiftMoreNode = {
 };
 
 type ArcticShiftTreeNode = ArcticShiftCommentNode | ArcticShiftMoreNode;
-type HttpFetch = (
-  input: string | URL | Request,
-  init?: RequestInit,
-) => Promise<Response>;
+type HttpFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 const arcticShiftListingSchema: z.ZodType<ArcticShiftListing> = z.lazy(() =>
   z.object({
@@ -100,9 +105,13 @@ function redditPostId(url: URL): string | undefined {
     const short = redditShortPathSchema.safeParse(segments);
     return short.success ? short.data[0].toLowerCase() : undefined;
   }
-  if (!hostMatchesDomain(url.hostname, "reddit.com")) return undefined;
+  if (!hostMatchesDomain(url.hostname, "reddit.com")) {
+    return undefined;
+  }
   const subreddit = redditSubredditPathSchema.safeParse(segments);
-  if (subreddit.success) return subreddit.data[3].toLowerCase();
+  if (subreddit.success) {
+    return subreddit.data[3].toLowerCase();
+  }
   const comments = redditCommentsPathSchema.safeParse(segments);
   return comments.success ? comments.data[1].toLowerCase() : undefined;
 }
@@ -149,7 +158,11 @@ function renderRedditCommentTree(
       const comment = node.data;
       const commentId = normalizeRedditId(comment.id);
       const [parentKind, parentId] = redditParentSchema.parse(comment.parent_id.split("_"));
-      assert.equal(parentKind, expectedParentKind, `Reddit comment ${comment.id} has the wrong parent kind.`);
+      assert.equal(
+        parentKind,
+        expectedParentKind,
+        `Reddit comment ${comment.id} has the wrong parent kind.`,
+      );
       assert.equal(
         parentId.toLowerCase(),
         expectedParentId,

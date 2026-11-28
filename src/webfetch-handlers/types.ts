@@ -1,13 +1,12 @@
+export type WebFetchCacheMode = "default" | "refresh";
+
 export type CommandExecutionResult = {
   stdoutText: string;
   stderrText: string;
   exitCode: number;
 };
 
-export type RunCommand = (
-  args: string[],
-  timeoutMs?: number,
-) => Promise<CommandExecutionResult>;
+export type RunCommand = (args: string[], timeoutMs?: number) => Promise<CommandExecutionResult>;
 
 export type WebFetchHandlerInput = {
   url: URL;
