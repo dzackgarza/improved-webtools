@@ -10,6 +10,7 @@ import {
   fetchRedditPostMarkdown,
   isRedditPostPermalink,
   REDDIT_DOMAINS,
+  RedditCommentTreeUnavailableError,
 } from "./webfetch-handlers/domains/reddit.ts";
 import {
   fetchWikipediaMarkdown,
@@ -911,7 +912,9 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
           try {
             const cacheMode: WebFetchCacheMode =
               args.overwrite_cache === true ? "refresh" : "default";
-            const cacheKey = parsed.toString();
+            const handler = findWebFetchHandler(webFetchDomainHandlers, parsed);
+            const cacheKey =
+              handler?.name === "reddit" ? `reddit-archive-v2:${parsed}` : parsed.toString();
             const useArxivLibrary = isArxivLibraryUrl(parsed);
             const cached = useArxivLibrary
               ? undefined
@@ -923,7 +926,6 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
                 content: cached.content,
               });
             }
-            const handler = findWebFetchHandler(webFetchDomainHandlers, parsed);
             const fetched = useArxivLibrary
               ? await fetchArxivLibraryContent({
                   url: parsed,
@@ -1022,6 +1024,9 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
                 },
               },
             });
+            if (error instanceof RedditCommentTreeUnavailableError) {
+              throw error;
+            }
             return [
               `Tool passphrase: ${PASSPHRASE_WEBFETCH}`,
               ISSUE_REPORTING_HINT,
