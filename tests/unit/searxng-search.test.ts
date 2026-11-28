@@ -7,6 +7,7 @@ import type { ToolContext } from "@opencode-ai/plugin";
 import { createOpencodeClient } from "@opencode-ai/sdk";
 import { z } from "zod";
 import { ImprovedWebSearchPlugin } from "../../src/index";
+import { PASSPHRASE_WEB_SEARCH, PASSPHRASE_WEBFETCH } from "../../src/passphrases";
 
 type AskInput = Parameters<ToolContext["ask"]>[0];
 type MetadataInput = Parameters<ToolContext["metadata"]>[0];
@@ -219,7 +220,7 @@ describe("searxng-search plugin", () => {
       },
     });
 
-    expect(output).toContain("Tool passphrase: PASS_WEB_SEARCH_SHADOW_20260305_6A9F");
+    expect(output).toContain(`Tool passphrase: ${PASSPHRASE_WEB_SEARCH}`);
     expect(output).toContain("Showing results: 2-3 of 0");
     expect(output).toContain(openAiExpectedWindow[0]?.url ?? "");
     expect(output).toContain(openAiExpectedWindow[1]?.url ?? "");
@@ -254,7 +255,7 @@ describe("searxng-search plugin", () => {
       context,
     );
 
-    expect(output).toContain("Tool passphrase: PASS_WEB_SEARCH_SHADOW_20260305_6A9F");
+    expect(output).toContain(`Tool passphrase: ${PASSPHRASE_WEB_SEARCH}`);
     expect(output).toContain(`Invalid category: "invalid_category".`);
     expect(output).toContain(
       "Allowed categories: news, it, npm, pypi, st, gh, hf, ollama, hn, science, arx, cr, gos, se, aa, lg.",
@@ -304,14 +305,12 @@ describe("searxng-search plugin", () => {
     const cacheWrite = writes.find((item) => item.path.endsWith(".json"));
     expect(oversizedWrite).toBeDefined();
     expect(cacheWrite).toBeDefined();
-    expect(oversizedWrite!.content).toContain(
-      "Tool passphrase: PASS_WEBFETCH_SHADOW_20260305_C3D2",
-    );
+    expect(oversizedWrite!.content).toContain(`Tool passphrase: ${PASSPHRASE_WEBFETCH}`);
     expect(oversizedWrite!.content).toContain(`Route: default`);
     expect(oversizedWrite!.content).toContain("Source URL: https://example.com/big");
     expect(oversizedWrite!.content).toContain(largePrefix);
 
-    expect(output).toContain("Tool passphrase: PASS_WEBFETCH_SHADOW_20260305_C3D2");
+    expect(output).toContain(`Tool passphrase: ${PASSPHRASE_WEBFETCH}`);
     expect(output).toContain("Route: default");
     expect(output).toContain("Full report exceeds inline limit (20000 tokens).");
     expect(output).toContain(`Saved full content: ${oversizedWrite!.path}`);
@@ -365,7 +364,7 @@ describe("searxng-search plugin", () => {
     expect(calls).toHaveLength(2);
     expect(calls[0]?.[2]).toContain("curl -sSIL");
     expect(calls[1]?.[2]).toContain('curl -sSL --compressed --max-time 30 -o "$outfile"');
-    expect(output).toContain("Tool passphrase: PASS_WEBFETCH_SHADOW_20260305_C3D2");
+    expect(output).toContain(`Tool passphrase: ${PASSPHRASE_WEBFETCH}`);
     expect(output).toContain("Route: default/binary-pdf");
     expect(output).toContain("Binary content detected: application/pdf.");
     expect(output).toContain("Saved PDF: /tmp/webfetch-pdf-abcd12/document.pdf");
@@ -413,7 +412,7 @@ describe("searxng-search plugin", () => {
       context,
     );
 
-    expect(output).toContain("Tool passphrase: PASS_WEBFETCH_SHADOW_20260305_C3D2");
+    expect(output).toContain(`Tool passphrase: ${PASSPHRASE_WEBFETCH}`);
     expect(output).toContain("Route: youtube");
     expect(output).toContain("# YouTube Transcript");
     expect(output).toContain("We're no strangers to");
@@ -447,7 +446,7 @@ describe("searxng-search plugin", () => {
       context,
     );
 
-    expect(output).toContain("Tool passphrase: PASS_WEBFETCH_SHADOW_20260305_C3D2");
+    expect(output).toContain(`Tool passphrase: ${PASSPHRASE_WEBFETCH}`);
     expect(output).toContain("Route: wikipedia");
     expect(output).toContain("# Fourier transform");
   });

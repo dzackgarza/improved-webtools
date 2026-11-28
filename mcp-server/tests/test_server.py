@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 from fastmcp import Client
 
-# Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from server import mcp
 
@@ -53,7 +52,6 @@ class TestWebFetch:
             arguments={"url": "https://example.com"},
         )
         assert result is not None
-        # Should contain passphrase or content
         assert "PASS_WEBFETCH" in str(result) or len(str(result)) > 0
 
 
@@ -67,7 +65,6 @@ class TestWebSearch:
             arguments={"query": "test", "num_results": 3},
         )
         assert result is not None
-        # Should contain passphrase header
         assert "PASS_WEB_SEARCH" in str(result)
 
     @pytest.mark.parametrize(
@@ -91,3 +88,41 @@ class TestWebSearch:
             },
         )
         assert result is not None
+
+
+async def test_webfetch_cache_wire_contract(mcp_client: Client, monkeypatch):
+    import json
+    import subprocess
+
+    tools = await mcp_client.list_tools()
+    webfetch = next(tool for tool in tools if tool.name == "webfetch")
+    schema = webfetch.inputSchema
+    field = schema["properties"]["overwrite_cache"]
+    assert field["default"] is False
+    assert "overwrite_cache" not in schema["required"]
+    if "$ref" in field:
+        field = schema["$defs"][field["$ref"].rsplit("/", 1)[1]]
+    assert field["type"] == "boolean"
+
+    calls = []
+
+    def capture_run(args, **kwargs):
+        calls.append((args[-2], json.loads(args[-1])))
+        return subprocess.CompletedProcess(args, 0, stdout="fixture response", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", capture_run)
+    url = "https://example.com"
+    for arguments in [
+        {"url": url},
+        {"url": url, "overwrite_cache": False},
+        {"url": url, "overwrite_cache": True},
+    ]:
+        result = await mcp_client.call_tool("webfetch", arguments)
+        assert not result.is_error
+        assert result.content[0].text == "fixture response"
+
+    assert calls == [
+        ("webfetch", {"url": url}),
+        ("webfetch", {"url": url}),
+        ("webfetch", {"url": url, "overwrite_cache": True}),
+    ]

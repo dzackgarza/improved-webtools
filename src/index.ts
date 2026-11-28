@@ -4,23 +4,28 @@ import { type Plugin, tool } from "@opencode-ai/plugin";
 import { getEncoding } from "js-tiktoken";
 import { z } from "zod";
 import { PASSPHRASE_WEB_SEARCH, PASSPHRASE_WEBFETCH } from "./passphrases.ts";
+import { fetchArxivLibraryContent, isArxivLibraryUrl } from "./webfetch-handlers/domains/arxiv.ts";
+import { fetchGitHubContent, GITHUB_DOMAINS } from "./webfetch-handlers/domains/github.ts";
 import {
-  type CommandExecutionResult,
-  fetchArxivLibraryContent,
-  fetchGitHubContent,
   fetchRedditPostMarkdown,
-  fetchWikipediaMarkdown,
-  fetchYoutubeTranscriptMarkdown,
-  GITHUB_DOMAINS,
-  hostMatchesDomain,
-  isArxivLibraryUrl,
   isRedditPostPermalink,
   REDDIT_DOMAINS,
+} from "./webfetch-handlers/domains/reddit.ts";
+import {
+  fetchWikipediaMarkdown,
+  WIKIPEDIA_DOMAINS,
+} from "./webfetch-handlers/domains/wikipedia.ts";
+import {
+  fetchYoutubeTranscriptMarkdown,
+  YOUTUBE_DOMAINS,
+} from "./webfetch-handlers/domains/youtube.ts";
+import {
+  type CommandExecutionResult,
+  hostMatchesDomain,
+  type WebFetchCacheMode,
   type WebFetchDomainHandler,
   type WebFetchHandlerResult,
-  WIKIPEDIA_DOMAINS,
-  YOUTUBE_DOMAINS,
-} from "./webfetch-handlers/index.ts";
+} from "./webfetch-handlers/types.ts";
 
 const searxngResultSchema = z.object({
   title: z.string(),
@@ -47,8 +52,6 @@ const searxngResponseSchema = z.object({
 type SearxngResult = z.infer<typeof searxngResultSchema>;
 type SearxngResponse = z.infer<typeof searxngResponseSchema>;
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
-
-type WebFetchCacheMode = "default" | "refresh";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const WEBFETCH_COMMAND_TIMEOUT_MS = 30_000;
@@ -186,10 +189,6 @@ function clampSnippet(text: string, maxLen = 280): string {
 
 function countTokens(text: string): number {
   return TOKEN_ENCODER.encode(text).length;
-}
-
-function resolveWebFetchCacheMode(overwriteCache?: boolean): { value: WebFetchCacheMode } {
-  return { value: overwriteCache === true ? "refresh" : "default" };
 }
 
 type WebFetchCachePayload = {
@@ -735,7 +734,10 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
       const timeoutSignal = AbortSignal.timeout(DEFAULT_TIMEOUT_MS);
       const signal = AbortSignal.any([context.abort, timeoutSignal]);
 
-      const domains = (args.domains ?? []).map((domain) => domain.trim()).filter(Boolean);
+      const domains =
+        args.domains === undefined || args.domains === null
+          ? []
+          : args.domains.map((domain) => domain.trim()).filter(Boolean);
 
       const category = resolveCategory(args.category);
       if (category.error !== undefined) {
@@ -907,12 +909,13 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
           });
 
           try {
-            const resolvedCacheMode = resolveWebFetchCacheMode(args.overwrite_cache);
+            const cacheMode: WebFetchCacheMode =
+              args.overwrite_cache === true ? "refresh" : "default";
             const cacheKey = parsed.toString();
             const useArxivLibrary = isArxivLibraryUrl(parsed);
             const cached = useArxivLibrary
               ? undefined
-              : await readWebFetchCache(cacheKey, resolvedCacheMode.value);
+              : await readWebFetchCache(cacheKey, cacheMode);
             if (cached) {
               return formatWebFetchOutput({
                 routeName: `${cached.routeName}/cache`,
@@ -924,7 +927,7 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
             const fetched = useArxivLibrary
               ? await fetchArxivLibraryContent({
                   url: parsed,
-                  overwriteCache: resolvedCacheMode.value === "refresh",
+                  cacheMode,
                 })
               : handler
                 ? await handler.handle({ url: parsed })

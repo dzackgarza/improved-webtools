@@ -1,10 +1,12 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { z } from "zod";
 
 import {
   type CommandExecutionResult,
   hostMatchesDomain,
   type RunCommand,
+  type WebFetchCacheMode,
   type WebFetchHandlerResult,
 } from "../types.ts";
 
@@ -16,7 +18,7 @@ type ArxivMetadata = {
   arxivId: string;
   title: string;
   authors: string[];
-  abstract: string;
+  abstractText: string;
   categories: string[];
   primaryCategory: string;
   publishedDate: string;
@@ -48,7 +50,7 @@ type FetchArxivLibraryContentInput = {
   fetchImpl?: FetchImpl;
   runCommand?: RunCommand;
   now?: Date;
-  overwriteCache?: boolean;
+  cacheMode: WebFetchCacheMode;
 };
 
 type ArxivLibraryStatus = "built" | "hit" | "refreshed";
@@ -104,7 +106,7 @@ function metadataFromApiXml(arxivId: string, feedXml: string): ArxivMetadata {
     arxivId,
     title: extractFirstTag(entryXml, "title"),
     authors: extractAllAuthors(entryXml),
-    abstract: extractFirstTag(entryXml, "summary"),
+    abstractText: extractFirstTag(entryXml, "summary"),
     categories,
     primaryCategory: categories[0] ?? "",
     publishedDate: extractFirstTag(entryXml, "published"),
@@ -123,13 +125,9 @@ function yamlString(text: string): string {
 
 function parseYamlJsonString(label: string, contents: string | undefined): string {
   if (!contents) return "";
-  const match = contents.match(new RegExp(`^${label}:\\s+(".*")$`, "m"));
-  if (!match) return "";
-  try {
-    return JSON.parse(match[1]!);
-  } catch {
-    return "";
-  }
+  const line = contents.split(/\r?\n/g).find((candidate) => candidate.startsWith(`${label}:`));
+  if (line === undefined) return "";
+  return z.string().parse(JSON.parse(line.slice(label.length + 1).trim()));
 }
 
 function parseYamlList(label: string, contents: string | undefined): string[] {
@@ -141,13 +139,11 @@ function parseYamlList(label: string, contents: string | undefined): string[] {
   const values: string[] = [];
   for (const line of lines.slice(startIndex + 1)) {
     if (!line.startsWith("  ")) break;
-    const match = line.match(/^  -\s+(".*")$/);
-    if (!match) continue;
-    try {
-      values.push(JSON.parse(match[1]!));
-    } catch {
-      continue;
+    if (line === "  []" && values.length === 0) return [];
+    if (!line.startsWith("  - ")) {
+      throw new Error(`Malformed arXiv cache metadata list: ${label}`);
     }
+    values.push(z.string().parse(JSON.parse(line.slice(4))));
   }
   return values;
 }
@@ -168,7 +164,7 @@ function parseStoredArxivRecord(arxivId: string, contents: string | undefined): 
       arxivId,
       title: parseYamlJsonString("title", contents),
       authors: parseYamlList("authors", contents),
-      abstract: parseYamlJsonString("abstract", contents),
+      abstractText: parseYamlJsonString("abstract", contents),
       categories: parseYamlList("categories", contents),
       primaryCategory: parseYamlJsonString("primary_category", contents),
       publishedDate: parseYamlJsonString("published_date", contents),
@@ -195,20 +191,26 @@ function yamlList(values: string[], indent = 0): string[] {
   return values.map((value) => `${prefix}- ${yamlString(value)}`);
 }
 
+function isMissingFile(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
 async function fileExists(path: string): Promise<boolean> {
   try {
     await stat(path);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if (isMissingFile(error)) return false;
+    throw error;
   }
 }
 
 async function readMaybe(path: string): Promise<string | undefined> {
   try {
     return await readFile(path, "utf8");
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (isMissingFile(error)) return undefined;
+    throw error;
   }
 }
 
@@ -454,7 +456,7 @@ function buildMetadataYaml(input: {
     `title: ${yamlString(metadata.title)}`,
     "authors:",
     ...yamlList(metadata.authors, 2),
-    `abstract: ${yamlString(metadata.abstract)}`,
+    `abstract: ${yamlString(metadata.abstractText)}`,
     "categories:",
     ...yamlList(metadata.categories, 2),
     `primary_category: ${yamlString(metadata.primaryCategory)}`,
@@ -517,7 +519,7 @@ function buildSummaryMarkdown(input: {
     `- Abstract URL: ${metadata.abstractUrl}`,
     "",
     "## Abstract",
-    metadata.abstract || "No abstract available.",
+    metadata.abstractText.length === 0 ? "No abstract available." : metadata.abstractText,
     "",
     "## Local artifacts",
     ...artifactLines,
@@ -533,13 +535,13 @@ async function ensureArxivArtifacts(input: {
   fetchImpl: FetchImpl;
   runCommand: RunCommand;
   now: Date;
-  overwriteCache: boolean;
+  cacheMode: WebFetchCacheMode;
 }): Promise<{
   cacheStatus: ArxivLibraryStatus;
   record: ArxivStoredRecord;
 }> {
-  const { arxivId, artifacts, fetchImpl, runCommand, now, overwriteCache } = input;
-  if (overwriteCache) {
+  const { arxivId, artifacts, fetchImpl, runCommand, now, cacheMode } = input;
+  if (cacheMode === "refresh") {
     await rm(artifacts.paperDir, { recursive: true, force: true });
   }
   await ensureDir(artifacts.paperDir);
@@ -549,9 +551,9 @@ async function ensureArxivArtifacts(input: {
     (await fileExists(artifacts.summaryPath)) &&
     (await fileExists(artifacts.pdfPath));
 
-  if (alreadyCached && !overwriteCache) {
+  if (alreadyCached && cacheMode === "default") {
+    const record = parseStoredArxivRecord(arxivId, await readFile(artifacts.metadataPath, "utf8"));
     await updateYamlTimestamp(artifacts.metadataPath, "last_accessed_at", now.toISOString());
-    const record = parseStoredArxivRecord(arxivId, await readMaybe(artifacts.metadataPath));
     return {
       cacheStatus: "hit",
       record: {
@@ -613,7 +615,7 @@ async function ensureArxivArtifacts(input: {
       artifacts,
       pdfSizeBytes: pdfBytes.byteLength,
       sourceSizeBytes: sourceBytes.byteLength,
-      cacheStatus: overwriteCache ? "refreshed" : "built",
+      cacheStatus: cacheMode === "refresh" ? "refreshed" : "built",
       processedAt: now.toISOString(),
       lastAccessedAt: now.toISOString(),
       processingNotes,
@@ -626,7 +628,7 @@ async function ensureArxivArtifacts(input: {
     buildSummaryMarkdown({
       metadata,
       artifacts,
-      cacheStatus: overwriteCache ? "refreshed" : "built",
+      cacheStatus: cacheMode === "refresh" ? "refreshed" : "built",
       lastAccessedAt: now.toISOString(),
       markdownPath,
       htmlPath,
@@ -634,7 +636,7 @@ async function ensureArxivArtifacts(input: {
   );
 
   return {
-    cacheStatus: overwriteCache ? "refreshed" : "built",
+    cacheStatus: cacheMode === "refresh" ? "refreshed" : "built",
     record: {
       metadata,
       markdownPath,
@@ -680,10 +682,10 @@ function formatArxivLibraryOutput(input: {
       summary.push(`- ${note}`);
     }
   }
-  if (metadata.abstract) {
+  if (metadata.abstractText) {
     summary.push("");
     summary.push("Abstract:");
-    summary.push(metadata.abstract);
+    summary.push(metadata.abstractText);
   }
   return `${summary.join("\n")}\n`;
 }
@@ -706,7 +708,7 @@ export async function fetchArxivLibraryContent(
     fetchImpl: input.fetchImpl ?? fetch,
     runCommand,
     now,
-    overwriteCache: !!input.overwriteCache,
+    cacheMode: input.cacheMode,
   });
 
   return {

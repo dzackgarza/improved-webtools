@@ -1,3 +1,5 @@
+export type WebFetchCacheMode = "default" | "refresh";
+
 export type CommandExecutionResult = {
   stdoutText: string;
   stderrText: string;

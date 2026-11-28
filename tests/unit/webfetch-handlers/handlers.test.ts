@@ -2,15 +2,16 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
-  buildGitHubCommandPlan,
   extractArxivIdFromUrl,
   fetchArxivLibraryContent,
-  fetchGitHubContent,
+} from "@webfetch-handlers/domains/arxiv.ts";
+import { buildGitHubCommandPlan, fetchGitHubContent } from "@webfetch-handlers/domains/github.ts";
+import {
   fetchRedditPostMarkdown,
-  fetchWikipediaMarkdown,
-  fetchYoutubeTranscriptMarkdown,
   isRedditPostPermalink,
-} from "@webfetch-handlers";
+} from "@webfetch-handlers/domains/reddit.ts";
+import { fetchWikipediaMarkdown } from "@webfetch-handlers/domains/wikipedia.ts";
+import { fetchYoutubeTranscriptMarkdown } from "@webfetch-handlers/domains/youtube.ts";
 import { z } from "zod";
 
 function fixtureText(relativePath: string): string {
@@ -578,6 +579,7 @@ describe("webfetch handler modules", () => {
 
     try {
       const first = await fetchArxivLibraryContent({
+        cacheMode: "default",
         url: new URL("https://arxiv.org/abs/2401.12345v3"),
         libraryDir,
         fetchImpl,
@@ -621,6 +623,7 @@ describe("webfetch handler modules", () => {
 
       const fetchCountAfterBuild = fetchCalls.length;
       const second = await fetchArxivLibraryContent({
+        cacheMode: "default",
         url: new URL("https://arxiv.org/pdf/2401.12345.pdf"),
         libraryDir,
         fetchImpl,
@@ -637,17 +640,64 @@ describe("webfetch handler modules", () => {
         'last_accessed_at: "2026-03-10T00:00:00.000Z"',
       );
 
+      const originalMetadata = readFileSync(metadataPath, "utf8");
+      const malformedMetadata = originalMetadata.replace(/^title:.*$/m, 'title: "unterminated');
+      writeFileSync(metadataPath, malformedMetadata);
+      await expect(
+        fetchArxivLibraryContent({
+          cacheMode: "default",
+          url: new URL("https://arxiv.org/abs/2401.12345"),
+          libraryDir,
+          fetchImpl,
+          runCommand,
+          now: new Date("2026-03-11T00:00:00Z"),
+        }),
+      ).rejects.toThrow(SyntaxError);
+      expect(readFileSync(metadataPath, "utf8")).toBe(malformedMetadata);
+      expect(fetchCalls.length).toBe(fetchCountAfterBuild);
+      const malformedList = originalMetadata.replace(/^  - "Alice Example"$/m, "  - 42");
+      expect(malformedList).not.toBe(originalMetadata);
+      writeFileSync(metadataPath, malformedList);
+      await expect(
+        fetchArxivLibraryContent({
+          cacheMode: "default",
+          url: new URL("https://arxiv.org/abs/2401.12345"),
+          libraryDir,
+          fetchImpl,
+          runCommand,
+          now: new Date("2026-03-11T00:00:00Z"),
+        }),
+      ).rejects.toThrow(z.ZodError);
+      expect(readFileSync(metadataPath, "utf8")).toBe(malformedList);
+      expect(fetchCalls.length).toBe(fetchCountAfterBuild);
+
+      rmSync(metadataPath);
+      mkdirSync(metadataPath);
+      await expect(
+        fetchArxivLibraryContent({
+          cacheMode: "default",
+          url: new URL("https://arxiv.org/abs/2401.12345"),
+          libraryDir,
+          fetchImpl,
+          runCommand,
+          now: new Date("2026-03-11T00:00:00Z"),
+        }),
+      ).rejects.toHaveProperty("code", "EISDIR");
+      expect(fetchCalls.length).toBe(fetchCountAfterBuild);
+      rmSync(metadataPath, { recursive: true });
+      writeFileSync(metadataPath, originalMetadata);
+
       const staleFilePath = join(paperDir, "source", "stale.tex");
       writeFileSync(staleFilePath, "stale artifact");
       expect(existsSync(staleFilePath)).toBe(true);
 
       const refreshed = await fetchArxivLibraryContent({
+        cacheMode: "refresh",
         url: new URL("https://arxiv.org/src/2401.12345"),
         libraryDir,
         fetchImpl,
         runCommand,
         now: new Date("2026-03-11T00:00:00Z"),
-        overwriteCache: true,
       });
 
       expect(refreshed.content).toContain("Local arXiv library status: refreshed");
@@ -707,6 +757,7 @@ describe("webfetch handler modules", () => {
       let rejectionMessage = "";
       try {
         await fetchArxivLibraryContent({
+          cacheMode: "default",
           url: new URL("https://arxiv.org/abs/2401.12345"),
           libraryDir,
           fetchImpl,

@@ -133,9 +133,10 @@ export async function fetchWikipediaMarkdown(input: {
 
   const payload = (await response.json()) as WikipediaParseApiResponse;
   if (payload.error) {
-    throw new Error(
-      `wikipedia parse API error (${payload.error.code ?? "unknown"}): ${payload.error.info ?? "unknown error"}`,
-    );
+    const { code, info } = payload.error;
+    const errorCode = code === undefined || code === null ? "unknown" : code;
+    const errorInfo = info === undefined || info === null ? "unknown error" : info;
+    throw new Error(`wikipedia parse API error (${errorCode}): ${errorInfo}`);
   }
 
   const html = payload.parse?.text;
