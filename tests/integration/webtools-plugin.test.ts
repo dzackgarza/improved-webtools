@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { PASSPHRASE_WEBFETCH } from "../../src/passphrases";
 import { executePluginWebFetch, listTools, resolvedTool } from "./opencode-server";
 
 describe("improved-webtools live integration", () => {
@@ -23,7 +22,7 @@ describe("improved-webtools live integration", () => {
     async (url) => {
       const output = await executePluginWebFetch(url);
 
-      expect(output).toContain(PASSPHRASE_WEBFETCH);
+      expect(output).toContain("[improved-webtools diagnostic] ID: improved-webtools/webfetch");
       expect(output).toContain("Route: reddit");
       expect(output).toContain("- Permalink: https://www.reddit.com/r/OpenAI/comments/1hn44qh/");
       expect(output).toContain("- Author: u/Thinklikeachef");

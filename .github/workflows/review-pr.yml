@@ -11,6 +11,7 @@ jobs:
       tier: test-ci
       enforcement: all
       profile: 'bun'
+      setup_recipe: ci-provision-webfetch
       infra_ref: 'main'
   deterministic-diff:
     uses: dzackgarza/ai-review-ci/.github/workflows/_gates.yml@main

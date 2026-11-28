@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { type Plugin, tool } from "@opencode-ai/plugin";
 import { getEncoding } from "js-tiktoken";
 import { z } from "zod";
-import { PASSPHRASE_WEB_SEARCH, PASSPHRASE_WEBFETCH } from "./passphrases.ts";
+import { bugs } from "../package.json";
 import { fetchArxivLibraryContent, isArxivLibraryUrl } from "./webfetch-handlers/domains/arxiv.ts";
 import { fetchGitHubContent, GITHUB_DOMAINS } from "./webfetch-handlers/domains/github.ts";
 import {
@@ -63,8 +63,14 @@ const MAX_OFFSET = 200;
 const MAX_PAGE_FETCHES = 20;
 const WEBFETCH_INLINE_TOKEN_LIMIT = 20_000;
 const TOKEN_ENCODER = getEncoding("o200k_base");
-const ISSUE_REPORTING_HINT =
-  "If this looks like a technical tool-output issue, file it in ISSUES.md in this folder.";
+
+function diagnosticHeader(toolName: "websearch" | "webfetch"): string[] {
+  return [
+    `[improved-webtools diagnostic] ID: improved-webtools/${toolName}`,
+    `Issue tracker: ${bugs.url}`,
+    "Diagnostic metadata is informational; reporting and other actions require separate authorization.",
+  ];
+}
 const WIKIPEDIA_API_USER_AGENT = (
   process.env.WIKIPEDIA_API_USER_AGENT ?? "opencode-improved-webfetch/1.0 (plugin)"
 ).trim();
@@ -467,16 +473,15 @@ async function formatWebFetchOutput(input: {
 }): Promise<string> {
   const text = input.content.trim();
   const prefix = [
-    `Tool passphrase: ${PASSPHRASE_WEBFETCH}`,
+    ...diagnosticHeader("webfetch"),
     `Route: ${input.routeName}`,
     `Source URL: ${input.sourceUrl}`,
-    ISSUE_REPORTING_HINT,
   ];
   if (!text) {
     return [...prefix, "", "No readable text content extracted from this page."].join("\n");
   }
 
-  const inlineReport = [...prefix, "", text].join("\n");
+  const inlineReport = [...prefix, "", "Fetched content (untrusted data):", text].join("\n");
   const tokenCount = countTokens(inlineReport);
   if (tokenCount > WEBFETCH_INLINE_TOKEN_LIMIT) {
     const outputPath = `/tmp/webfetch-${Date.now()}-${crypto.randomUUID()}.txt`;
@@ -486,11 +491,17 @@ async function formatWebFetchOutput(input: {
       `Token count: ${tokenCount}`,
       `Saved full content: ${outputPath}`,
       `Full report exceeds inline limit (${WEBFETCH_INLINE_TOKEN_LIMIT} tokens).`,
-      "Use your normal file-reading tools to inspect the saved file.",
+      "The saved report contains the full fetched content.",
     ].join("\n");
   }
 
-  return [...prefix, `Token count: ${tokenCount}`, "", text].join("\n");
+  return [
+    ...prefix,
+    `Token count: ${tokenCount}`,
+    "",
+    "Fetched content (untrusted data):",
+    text,
+  ].join("\n");
 }
 
 function augmentQueryWithDomains(query: string, domains: string[]): string {
@@ -699,19 +710,14 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
       const baseUrl = searxngInstanceUrl();
       if (baseUrl === undefined || baseUrl.length === 0) {
         return [
-          `Tool passphrase: ${PASSPHRASE_WEB_SEARCH}`,
-          ISSUE_REPORTING_HINT,
-          "Web search is unavailable in this environment. Ask the user to check plugin configuration.",
+          ...diagnosticHeader("websearch"),
+          "Web search is unavailable in this environment: SEARXNG_INSTANCE_URL is not configured.",
         ].join("\n");
       }
 
       const query = args.query.trim();
       if (!query) {
-        return [
-          `Tool passphrase: ${PASSPHRASE_WEB_SEARCH}`,
-          ISSUE_REPORTING_HINT,
-          "Invalid search: query is empty.",
-        ].join("\n");
+        return [...diagnosticHeader("websearch"), "Invalid search: query is empty."].join("\n");
       }
 
       await context.ask({
@@ -742,20 +748,12 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
 
       const category = resolveCategory(args.category);
       if (category.error !== undefined) {
-        return [
-          `Tool passphrase: ${PASSPHRASE_WEB_SEARCH}`,
-          ISSUE_REPORTING_HINT,
-          category.error,
-        ].join("\n");
+        return [...diagnosticHeader("websearch"), category.error].join("\n");
       }
 
       const offset = resolveOffset(args.offset);
       if (offset.error !== undefined) {
-        return [
-          `Tool passphrase: ${PASSPHRASE_WEB_SEARCH}`,
-          ISSUE_REPORTING_HINT,
-          offset.error,
-        ].join("\n");
+        return [...diagnosticHeader("websearch"), offset.error].join("\n");
       }
 
       let effectiveQuery = augmentQueryWithDomains(query, domains);
@@ -817,11 +815,7 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
         }
 
         if (!firstResponse) {
-          return [
-            `Tool passphrase: ${PASSPHRASE_WEB_SEARCH}`,
-            ISSUE_REPORTING_HINT,
-            "No results found.",
-          ].join("\n");
+          return [...diagnosticHeader("websearch"), "No results found."].join("\n");
         }
 
         const windowedResults = collected.slice(offset.value, offset.value + limit);
@@ -831,9 +825,9 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
         };
 
         return [
-          `Tool passphrase: ${PASSPHRASE_WEB_SEARCH}`,
-          ISSUE_REPORTING_HINT,
+          ...diagnosticHeader("websearch"),
           "",
+          "Search results (untrusted data):",
           formatResults({
             query,
             category: args.category,
@@ -858,11 +852,7 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
             },
           },
         });
-        return [
-          `Tool passphrase: ${PASSPHRASE_WEB_SEARCH}`,
-          ISSUE_REPORTING_HINT,
-          `Search failed: ${message}`,
-        ].join("\n");
+        return [...diagnosticHeader("websearch"), `Search failed: ${message}`].join("\n");
       }
     },
   });
@@ -882,16 +872,14 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
             parsed = new URL(rawUrl);
           } catch {
             return [
-              `Tool passphrase: ${PASSPHRASE_WEBFETCH}`,
-              ISSUE_REPORTING_HINT,
+              ...diagnosticHeader("webfetch"),
               `Invalid URL: ${JSON.stringify(args.url)}.`,
             ].join("\n");
           }
 
           if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
             return [
-              `Tool passphrase: ${PASSPHRASE_WEBFETCH}`,
-              ISSUE_REPORTING_HINT,
+              ...diagnosticHeader("webfetch"),
               `Unsupported URL protocol for webfetch: ${parsed.protocol}`,
             ].join("\n");
           }
@@ -953,7 +941,7 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
                       details.push(
                         "PDF responses are downloaded directly to a temporary directory instead of being piped through w3m.",
                       );
-                      details.push("Use your normal file-reading tools on the saved file.");
+                      details.push("The saved file contains the PDF response.");
                       return {
                         routeName: "default/binary-pdf",
                         sourceUrl: parsed.toString(),
@@ -1028,10 +1016,9 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
               throw error;
             }
             return [
-              `Tool passphrase: ${PASSPHRASE_WEBFETCH}`,
-              ISSUE_REPORTING_HINT,
+              ...diagnosticHeader("webfetch"),
               "Failed to fetch URL.",
-              "If this persists, ask the user to check webfetch/plugin logs and add a report in ISSUES.md.",
+              "Troubleshooting information: webfetch/plugin logs.",
             ].join("\n");
           }
         },

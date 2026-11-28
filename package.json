@@ -28,6 +28,9 @@
     "type": "git",
     "url": "git+https://github.com/dzackgarza/improved-webtools.git"
   },
+  "bugs": {
+    "url": "https://github.com/dzackgarza/improved-webtools/issues"
+  },
   "keywords": [
     "opencode",
     "plugin"

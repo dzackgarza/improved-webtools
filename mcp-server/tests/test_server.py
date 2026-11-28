@@ -52,7 +52,8 @@ class TestWebFetch:
             arguments={"url": "https://example.com"},
         )
         assert result is not None
-        assert "PASS_WEBFETCH" in str(result) or len(str(result)) > 0
+        assert "[improved-webtools diagnostic] ID: improved-webtools/webfetch" in str(result)
+        assert "https://github.com/dzackgarza/improved-webtools/issues" in str(result)
 
 
 class TestWebSearch:
@@ -65,7 +66,8 @@ class TestWebSearch:
             arguments={"query": "test", "num_results": 3},
         )
         assert result is not None
-        assert "PASS_WEB_SEARCH" in str(result)
+        assert "[improved-webtools diagnostic] ID: improved-webtools/websearch" in str(result)
+        assert "https://github.com/dzackgarza/improved-webtools/issues" in str(result)
 
     @pytest.mark.parametrize(
         "num_results,expected_range",
