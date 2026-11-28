@@ -13,19 +13,18 @@ import os
 import subprocess
 import sys
 import urllib.request
+from enum import Enum
 from pathlib import Path
 from typing import Annotated, Optional
 
 from fastmcp import FastMCP, Context
 from pydantic import Field
 
-# Server metadata
 mcp = FastMCP(
     name="improved-webtools-mcp",
     instructions="Web search and fetch via SearxNG. Read URLs or search web with category filters.",
 )
 
-# Resolve paths
 SERVER_DIR = Path(__file__).parent.resolve()
 PROJECT_ROOT = SERVER_DIR.parent
 MCP_SHIM = PROJECT_ROOT.parent / "opencode-plugin-mcp-shim" / "run-tool.ts"
@@ -58,6 +57,13 @@ def _run_tool(tool_name: str, args: dict) -> str:
     return result.stdout
 
 
+class CacheRequest(Enum):
+    """Decode the existing boolean wire field into named request variants."""
+
+    REUSE = False
+    REFRESH = True
+
+
 @mcp.tool(
     annotations={
         "title": "Fetch Web Page",
@@ -68,17 +74,17 @@ def _run_tool(tool_name: str, args: dict) -> str:
 async def webfetch(
     url: Annotated[str, Field(description="URL to fetch (http/https only)")],
     overwrite_cache: Annotated[
-        bool, Field(description="Set to true to bypass cached results")
-    ] = False,
+        CacheRequest, Field(description="Set to true to bypass cached results")
+    ] = CacheRequest.REUSE,
     ctx: Optional[Context] = None,
 ) -> str:
     """Use when you need to fetch a webpage URL as plain text. Handles GitHub, Reddit, YouTube, Wikipedia, and arXiv."""
     try:
-        args = {"url": url}
-        if overwrite_cache:
-            args["overwrite_cache"] = True
-        result = _run_tool("webfetch", args)
-        return result
+        match overwrite_cache:
+            case CacheRequest.REUSE:
+                return _run_tool("webfetch", {"url": url})
+            case CacheRequest.REFRESH:
+                return _run_tool("webfetch", {"url": url, "overwrite_cache": True})
     except subprocess.TimeoutExpired:
         return f"Error: webfetch timeout (>30s) for URL: {url}"
     except Exception as e:
@@ -135,7 +141,6 @@ async def websearch(
 
 
 def main() -> None:
-    # 1. Check Env Var
     url = os.environ.get("SEARXNG_INSTANCE_URL")
     if not url:
         print(
@@ -144,9 +149,7 @@ def main() -> None:
         )
         sys.exit(1)
 
-    # 2. Blocking Health Check
     try:
-        # Hard dependency check: ensure SearxNG is reachable before starting
         with urllib.request.urlopen(url, timeout=5) as response:
             if response.getcode() >= 400:
                 raise Exception(f"HTTP {response.getcode()}")

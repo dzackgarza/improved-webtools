@@ -47,6 +47,7 @@ Add the server to your OpenCode configuration:
 Fetches the text content of a URL.
 
 - `url`: (string) The target URL.
+- `overwrite_cache?`: (boolean, default false) Fetch and replace the stored response instead of reusing it.
 
 ### `websearch`
 
@@ -59,3 +60,16 @@ Searches the web using specific query parameters.
 - `recency?`: (number) Filter by recency.
 
 The server delegates tool execution to the TypeScript plugin through `opencode-plugin-mcp-shim/run-tool.ts`.
+
+## Integration test
+
+The cache contract test runs the actual MCP server, sibling shim, and Bun plugin
+against a versioned loopback HTTP server. Install the TypeScript dependencies
+with `bun install --frozen-lockfile` in the project root, clone
+[opencode-plugin-mcp-shim](https://github.com/dzackgarza/opencode-plugin-mcp-shim)
+as a sibling checkout, and ensure `curl` and `w3m` are installed. Then run:
+
+```bash
+cd mcp-server
+uv run --locked pytest -q -k cache_wire_contract
+```
