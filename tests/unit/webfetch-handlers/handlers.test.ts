@@ -42,6 +42,68 @@ function inputUrl(input: string | Request | URL): string {
   return input.url;
 }
 
+function arxivLibraryFixture() {
+  const apiXml = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+<entry>
+  <id>http://arxiv.org/abs/2401.12345v3</id>
+  <title>Distributionally Robust Receive Combining</title>
+  <updated>2025-06-17T20:37:32Z</updated>
+  <published>2024-01-22T19:00:00Z</published>
+  <author><name>Alice Example</name></author>
+  <author><name>Bob Example</name></author>
+  <summary>This article investigates signal estimation in wireless transmission.</summary>
+  <category term="eess.SP"/>
+  <arxiv:doi>10.1234/example</arxiv:doi>
+  <arxiv:journal_ref>Example Journal 2025</arxiv:journal_ref>
+</entry>
+</feed>`;
+  const fetchCalls: string[] = [];
+
+  const fetchImpl = Object.assign(
+    async (input: string | Request | URL) => {
+      const url = inputUrl(input);
+      fetchCalls.push(url);
+      if (url.includes("/api/query")) {
+        return new Response(apiXml, { status: 200 });
+      }
+      if (url.includes("/pdf/2401.12345.pdf")) {
+        return new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), { status: 200 });
+      }
+      if (url.includes("/e-print/2401.12345")) {
+        return new Response(
+          "\\documentclass{article}\n\\begin{document}\nHello arXiv.\n\\end{document}\n",
+          {
+            status: 200,
+          },
+        );
+      }
+      return new Response("unexpected", { status: 404, statusText: "Not Found" });
+    },
+    { preconnect: () => {} },
+  );
+
+  const runCommand = async (args: string[]) => {
+    if (args[0] === "tar") {
+      return { stdoutText: "", stderrText: "not a gzip archive", exitCode: 1 };
+    }
+    if (args[0] === "pandoc") {
+      const outputIndex = args.indexOf("--output");
+      const outputPath = outputIndex >= 0 ? args[outputIndex + 1] : undefined;
+      if (outputPath !== undefined) {
+        const content = args.includes("--to=gfm")
+          ? "# Distributionally Robust Receive Combining\n\nHello arXiv.\n"
+          : "<html><body><h1>Distributionally Robust Receive Combining</h1></body></html>\n";
+        writeFileSync(outputPath, content);
+      }
+      return { stdoutText: "", stderrText: "", exitCode: 0 };
+    }
+    return { stdoutText: "", stderrText: "unexpected command", exitCode: 1 };
+  };
+
+  return { fetchCalls, fetchImpl, runCommand };
+}
+
 describe("webfetch handler modules", () => {
   const originalFetch = globalThis.fetch;
   const originalSpawn = Bun.spawn;
@@ -519,63 +581,7 @@ describe("webfetch handler modules", () => {
 
   it("builds the arxiv local library, records last access, and refreshes on demand", async () => {
     const libraryDir = (await Bun.$`mktemp -d /tmp/improved-webtools-arxiv-XXXXXX`.text()).trim();
-    const apiXml = `<?xml version="1.0" encoding="UTF-8"?>
-<feed xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
-  <entry>
-    <id>http://arxiv.org/abs/2401.12345v3</id>
-    <title>Distributionally Robust Receive Combining</title>
-    <updated>2025-06-17T20:37:32Z</updated>
-    <published>2024-01-22T19:00:00Z</published>
-    <author><name>Alice Example</name></author>
-    <author><name>Bob Example</name></author>
-    <summary>This article investigates signal estimation in wireless transmission.</summary>
-    <category term="eess.SP"/>
-    <arxiv:doi>10.1234/example</arxiv:doi>
-    <arxiv:journal_ref>Example Journal 2025</arxiv:journal_ref>
-  </entry>
-</feed>`;
-    const fetchCalls: string[] = [];
-
-    const fetchImpl = Object.assign(
-      async (input: string | Request | URL) => {
-        const url = inputUrl(input);
-        fetchCalls.push(url);
-        if (url.includes("/api/query")) {
-          return new Response(apiXml, { status: 200 });
-        }
-        if (url.includes("/pdf/2401.12345.pdf")) {
-          return new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), { status: 200 });
-        }
-        if (url.includes("/e-print/2401.12345")) {
-          return new Response(
-            "\\documentclass{article}\n\\begin{document}\nHello arXiv.\n\\end{document}\n",
-            {
-              status: 200,
-            },
-          );
-        }
-        return new Response("unexpected", { status: 404, statusText: "Not Found" });
-      },
-      { preconnect: () => {} },
-    );
-
-    const runCommand = async (args: string[]) => {
-      if (args[0] === "tar") {
-        return { stdoutText: "", stderrText: "not a gzip archive", exitCode: 1 };
-      }
-      if (args[0] === "pandoc") {
-        const outputIndex = args.indexOf("--output");
-        const outputPath = outputIndex >= 0 ? args[outputIndex + 1] : undefined;
-        if (outputPath !== undefined) {
-          const content = args.includes("--to=gfm")
-            ? "# Distributionally Robust Receive Combining\n\nHello arXiv.\n"
-            : "<html><body><h1>Distributionally Robust Receive Combining</h1></body></html>\n";
-          writeFileSync(outputPath, content);
-        }
-        return { stdoutText: "", stderrText: "", exitCode: 0 };
-      }
-      return { stdoutText: "", stderrText: "unexpected command", exitCode: 1 };
-    };
+    const { fetchCalls, fetchImpl, runCommand } = arxivLibraryFixture();
 
     try {
       const first = await fetchArxivLibraryContent({
@@ -640,6 +646,45 @@ describe("webfetch handler modules", () => {
         'last_accessed_at: "2026-03-10T00:00:00.000Z"',
       );
 
+      const staleFilePath = join(paperDir, "source", "stale.tex");
+      writeFileSync(staleFilePath, "stale artifact");
+      expect(existsSync(staleFilePath)).toBe(true);
+
+      const refreshed = await fetchArxivLibraryContent({
+        cacheMode: "refresh",
+        url: new URL("https://arxiv.org/src/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-03-11T00:00:00Z"),
+      });
+
+      expect(refreshed.content).toContain("Local arXiv library status: refreshed");
+      expect(fetchCalls.length).toBeGreaterThan(fetchCountAfterBuild);
+      expect(readFileSync(metadataPath, "utf8")).toContain('cache_status: "refreshed"');
+      expect(readFileSync(metadataPath, "utf8")).toContain(
+        'last_accessed_at: "2026-03-11T00:00:00.000Z"',
+      );
+      expect(existsSync(staleFilePath)).toBe(false);
+    } finally {
+      rmSync(libraryDir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects corrupt arxiv cache metadata without mutating it or fetching again", async () => {
+    const libraryDir = (await Bun.$`mktemp -d /tmp/improved-webtools-arxiv-XXXXXX`.text()).trim();
+    const { fetchCalls, fetchImpl, runCommand } = arxivLibraryFixture();
+    try {
+      await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-03-10T00:00:00Z"),
+      });
+      const metadataPath = join(libraryDir, "2401.12345", "metadata.yaml");
+      const fetchCountAfterBuild = fetchCalls.length;
       const originalMetadata = readFileSync(metadataPath, "utf8");
       const malformedMetadata = originalMetadata.replace(/^title:.*$/m, 'title: "unterminated');
       writeFileSync(metadataPath, malformedMetadata);
@@ -699,26 +744,6 @@ describe("webfetch handler modules", () => {
       rmSync(metadataPath, { recursive: true });
       writeFileSync(metadataPath, originalMetadata);
 
-      const staleFilePath = join(paperDir, "source", "stale.tex");
-      writeFileSync(staleFilePath, "stale artifact");
-      expect(existsSync(staleFilePath)).toBe(true);
-
-      const refreshed = await fetchArxivLibraryContent({
-        cacheMode: "refresh",
-        url: new URL("https://arxiv.org/src/2401.12345"),
-        libraryDir,
-        fetchImpl,
-        runCommand,
-        now: new Date("2026-03-11T00:00:00Z"),
-      });
-
-      expect(refreshed.content).toContain("Local arXiv library status: refreshed");
-      expect(fetchCalls.length).toBeGreaterThan(fetchCountAfterBuild);
-      expect(readFileSync(metadataPath, "utf8")).toContain('cache_status: "refreshed"');
-      expect(readFileSync(metadataPath, "utf8")).toContain(
-        'last_accessed_at: "2026-03-11T00:00:00.000Z"',
-      );
-      expect(existsSync(staleFilePath)).toBe(false);
     } finally {
       rmSync(libraryDir, { recursive: true, force: true });
     }
