@@ -743,7 +743,6 @@ describe("webfetch handler modules", () => {
       expect(fetchCalls.length).toBe(fetchCountAfterBuild);
       rmSync(metadataPath, { recursive: true });
       writeFileSync(metadataPath, originalMetadata);
-
     } finally {
       rmSync(libraryDir, { recursive: true, force: true });
     }
