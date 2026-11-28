@@ -643,46 +643,58 @@ describe("webfetch handler modules", () => {
       const originalMetadata = readFileSync(metadataPath, "utf8");
       const malformedMetadata = originalMetadata.replace(/^title:.*$/m, 'title: "unterminated');
       writeFileSync(metadataPath, malformedMetadata);
-      await expect(
-        fetchArxivLibraryContent({
-          cacheMode: "default",
-          url: new URL("https://arxiv.org/abs/2401.12345"),
-          libraryDir,
-          fetchImpl,
-          runCommand,
-          now: new Date("2026-03-11T00:00:00Z"),
-        }),
-      ).rejects.toThrow(SyntaxError);
+      const badTitle = await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-03-11T00:00:00Z"),
+      }).then(
+        () => {
+          throw new Error("Invalid cache metadata was accepted");
+        },
+        (error: unknown) => error,
+      );
+      expect(badTitle).toBeInstanceOf(SyntaxError);
       expect(readFileSync(metadataPath, "utf8")).toBe(malformedMetadata);
       expect(fetchCalls.length).toBe(fetchCountAfterBuild);
       const malformedList = originalMetadata.replace(/^  - "Alice Example"$/m, "  - 42");
       expect(malformedList).not.toBe(originalMetadata);
       writeFileSync(metadataPath, malformedList);
-      await expect(
-        fetchArxivLibraryContent({
-          cacheMode: "default",
-          url: new URL("https://arxiv.org/abs/2401.12345"),
-          libraryDir,
-          fetchImpl,
-          runCommand,
-          now: new Date("2026-03-11T00:00:00Z"),
-        }),
-      ).rejects.toThrow(z.ZodError);
+      const badList = await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-03-11T00:00:00Z"),
+      }).then(
+        () => {
+          throw new Error("Invalid cache metadata was accepted");
+        },
+        (error: unknown) => error,
+      );
+      expect(badList).toBeInstanceOf(z.ZodError);
       expect(readFileSync(metadataPath, "utf8")).toBe(malformedList);
       expect(fetchCalls.length).toBe(fetchCountAfterBuild);
 
       rmSync(metadataPath);
       mkdirSync(metadataPath);
-      await expect(
-        fetchArxivLibraryContent({
-          cacheMode: "default",
-          url: new URL("https://arxiv.org/abs/2401.12345"),
-          libraryDir,
-          fetchImpl,
-          runCommand,
-          now: new Date("2026-03-11T00:00:00Z"),
-        }),
-      ).rejects.toHaveProperty("code", "EISDIR");
+      const unreadable = await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-03-11T00:00:00Z"),
+      }).then(
+        () => {
+          throw new Error("Invalid cache metadata was accepted");
+        },
+        (error: unknown) => error,
+      );
+      expect(unreadable).toHaveProperty("code", "EISDIR");
       expect(fetchCalls.length).toBe(fetchCountAfterBuild);
       rmSync(metadataPath, { recursive: true });
       writeFileSync(metadataPath, originalMetadata);

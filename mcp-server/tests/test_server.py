@@ -90,39 +90,79 @@ class TestWebSearch:
         assert result is not None
 
 
-async def test_webfetch_cache_wire_contract(mcp_client: Client, monkeypatch):
-    import json
-    import subprocess
+async def test_webfetch_cache_wire_contract(tmp_path):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+    from fastmcp.client.transports import StdioTransport
 
-    tools = await mcp_client.list_tools()
-    webfetch = next(tool for tool in tools if tool.name == "webfetch")
-    schema = webfetch.inputSchema
-    field = schema["properties"]["overwrite_cache"]
-    assert field["default"] is False
-    assert "overwrite_cache" not in schema["required"]
-    if "$ref" in field:
-        field = schema["$defs"][field["$ref"].rsplit("/", 1)[1]]
-    assert field["type"] == "boolean"
+    class VersionedPage(BaseHTTPRequestHandler):
+        document = b"<html><body>First revision</body></html>"
+        reads = 0
 
-    calls = []
+        def do_HEAD(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(self.document)))
+            self.end_headers()
 
-    def capture_run(args, **kwargs):
-        calls.append((args[-2], json.loads(args[-1])))
-        return subprocess.CompletedProcess(args, 0, stdout="fixture response", stderr="")
+        def do_GET(self):
+            if self.path != "/health":
+                type(self).reads += 1
+            self.do_HEAD()
+            self.wfile.write(self.document)
 
-    monkeypatch.setattr(subprocess, "run", capture_run)
-    url = "https://example.com"
-    for arguments in [
-        {"url": url},
-        {"url": url, "overwrite_cache": False},
-        {"url": url, "overwrite_cache": True},
-    ]:
-        result = await mcp_client.call_tool("webfetch", arguments)
-        assert not result.is_error
-        assert result.content[0].text == "fixture response"
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), VersionedPage)
+    thread = Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    url = f"http://127.0.0.1:{httpd.server_port}/"
+    transport = StdioTransport(
+        command=sys.executable,
+        args=[str(Path(__file__).parent.parent / "server.py")],
+        env={
+            "SEARXNG_INSTANCE_URL": url + "health",
+            "WEBFETCH_CACHE_ENABLED": "1",
+            "WEBFETCH_CACHE_DIR": str(tmp_path / "cache"),
+            "WEBFETCH_CACHE_TTL_DAYS": "1",
+            "IMPROVED_WEBTOOLS_DEBUG_MODE": "0",
+        },
+    )
+    try:
+        async with Client(transport) as mcp_client:
+            tools = await mcp_client.list_tools()
+            webfetch = next(tool for tool in tools if tool.name == "webfetch")
+            schema = webfetch.inputSchema
+            field = schema["properties"]["overwrite_cache"]
+            assert field["default"] is False
+            assert "overwrite_cache" not in schema["required"]
+            if "$ref" in field:
+                field = schema["$defs"][field["$ref"].rsplit("/", 1)[1]]
+            assert field["type"] == "boolean"
 
-    assert calls == [
-        ("webfetch", {"url": url}),
-        ("webfetch", {"url": url}),
-        ("webfetch", {"url": url, "overwrite_cache": True}),
-    ]
+            initial = await mcp_client.call_tool("webfetch", {"url": url})
+            assert not initial.is_error
+            assert "First revision" in initial.content[0].text
+            assert VersionedPage.reads == 1
+
+            VersionedPage.document = b"<html><body>Second revision</body></html>"
+            reused = await mcp_client.call_tool(
+                "webfetch", {"url": url, "overwrite_cache": False}
+            )
+            assert not reused.is_error
+            assert "First revision" in reused.content[0].text
+            assert VersionedPage.reads == 1
+
+            refreshed = await mcp_client.call_tool(
+                "webfetch", {"url": url, "overwrite_cache": True}
+            )
+            assert not refreshed.is_error
+            assert "Second revision" in refreshed.content[0].text
+            assert VersionedPage.reads == 2
+
+            latest = await mcp_client.call_tool("webfetch", {"url": url})
+            assert not latest.is_error
+            assert "Second revision" in latest.content[0].text
+            assert VersionedPage.reads == 2
+    finally:
+        httpd.shutdown()
+        thread.join()
+        httpd.server_close()

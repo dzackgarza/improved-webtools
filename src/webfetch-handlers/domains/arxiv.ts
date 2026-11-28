@@ -126,7 +126,9 @@ function yamlString(text: string): string {
 function parseYamlJsonString(label: string, contents: string | undefined): string {
   if (!contents) return "";
   const line = contents.split(/\r?\n/g).find((candidate) => candidate.startsWith(`${label}:`));
-  if (line === undefined) return "";
+  if (line === undefined) {
+    return "";
+  }
   return z.string().parse(JSON.parse(line.slice(label.length + 1).trim()));
 }
 
@@ -139,7 +141,9 @@ function parseYamlList(label: string, contents: string | undefined): string[] {
   const values: string[] = [];
   for (const line of lines.slice(startIndex + 1)) {
     if (!line.startsWith("  ")) break;
-    if (line === "  []" && values.length === 0) return [];
+    if (line === "  []" && values.length === 0) {
+      return [];
+    }
     if (!line.startsWith("  - ")) {
       throw new Error(`Malformed arXiv cache metadata list: ${label}`);
     }
@@ -200,7 +204,9 @@ async function fileExists(path: string): Promise<boolean> {
     await stat(path);
     return true;
   } catch (error) {
-    if (isMissingFile(error)) return false;
+    if (isMissingFile(error)) {
+      return false;
+    }
     throw error;
   }
 }
@@ -209,7 +215,9 @@ async function readMaybe(path: string): Promise<string | undefined> {
   try {
     return await readFile(path, "utf8");
   } catch (error) {
-    if (isMissingFile(error)) return undefined;
+    if (isMissingFile(error)) {
+      return undefined;
+    }
     throw error;
   }
 }
