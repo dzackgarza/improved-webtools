@@ -12,4 +12,5 @@ jobs:
     with:
       tier: ambient
       profile: 'bun'
+      setup_recipe: ci-provision-webfetch
       infra_ref: 'main'
