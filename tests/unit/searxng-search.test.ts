@@ -174,64 +174,72 @@ describe("searxng-search plugin", () => {
 
     const openAiExpectedWindow = [...pageOpenAI1.results, ...pageOpenAI2.results].slice(1, 3);
 
-    Reflect.set(globalThis, "fetch", async (input: string | Request | URL) => {
-      const url = new URL(inputUrl(input));
-      const q = url.searchParams.get("q") ?? "";
-      const page = Number(url.searchParams.get("pageno") ?? "1");
-      const key = `${q}|${page}`;
-      const body = responses.get(key);
-      if (body === undefined) {
-        return new Response(JSON.stringify({ error: `unexpected key ${key}` }), { status: 500 });
-      }
-      return new Response(JSON.stringify(body), {
-        status: 200,
-        headers: { "content-type": "application/json" },
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        const url = new URL(request.url);
+        const q = url.searchParams.get("q") ?? "";
+        const page = Number(url.searchParams.get("pageno") ?? "1");
+        const key = `${q}|${page}`;
+        const body = responses.get(key);
+        if (body === undefined) {
+          return new Response(JSON.stringify({ error: `unexpected key ${key}` }), { status: 500 });
+        }
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      },
+    });
+
+    try {
+      const { websearch } = await loadPlugin(server.url.href);
+      const context = buildContext();
+
+      const output = await websearch.execute(
+        {
+          query: "openai",
+          num_results: 2,
+          offset: 1,
+        },
+        context,
+      );
+
+      expect(context.asks).toHaveLength(1);
+      expect(context.asks[0]).toEqual({
+        permission: "websearch",
+        patterns: ["openai"],
+        always: ["*"],
+        metadata: {
+          query: "openai",
+        },
       });
-    });
 
-    const { websearch } = await loadPlugin("http://localhost/searxng");
-    const context = buildContext();
+      expect(context.metadatas).toHaveLength(1);
+      expect(context.metadatas[0]).toEqual({
+        title: "Web search: openai",
+        metadata: {
+          num_results: 2,
+        },
+      });
 
-    const output = await websearch.execute(
-      {
-        query: "openai",
-        num_results: 2,
-        offset: 1,
-      },
-      context,
-    );
+      expect(output).toContain("[improved-webtools diagnostic] ID: improved-webtools/websearch");
+      expect(output).toContain("Total results: at least 3");
+      expect(output).toContain("Showing results: 2-3 of at least 3");
+      expect(output).toContain(openAiExpectedWindow[0]?.url ?? "");
+      expect(output).toContain(openAiExpectedWindow[1]?.url ?? "");
 
-    expect(context.asks).toHaveLength(1);
-    expect(context.asks[0]).toEqual({
-      permission: "websearch",
-      patterns: ["openai"],
-      always: ["*"],
-      metadata: {
-        query: "openai",
-      },
-    });
-
-    expect(context.metadatas).toHaveLength(1);
-    expect(context.metadatas[0]).toEqual({
-      title: "Web search: openai",
-      metadata: {
-        num_results: 2,
-      },
-    });
-
-    expect(output).toContain("[improved-webtools diagnostic] ID: improved-webtools/websearch");
-    expect(output).toContain("Total results: at least 3");
-    expect(output).toContain("Showing results: 2-3 of at least 3");
-    expect(output).toContain(openAiExpectedWindow[0]?.url ?? "");
-    expect(output).toContain(openAiExpectedWindow[1]?.url ?? "");
-
-    responses.set("openai|1", { ...pageOpenAI1, number_of_results: 19 });
-    const known = await websearch.execute(
-      { query: "openai", num_results: 2, offset: 1 },
-      buildContext(),
-    );
-    expect(known).toContain("Total results: 19");
-    expect(known).toContain("Showing results: 2-3 of 19");
+      responses.set("openai|1", { ...pageOpenAI1, number_of_results: 19 });
+      const known = await websearch.execute(
+        { query: "openai", num_results: 2, offset: 1 },
+        buildContext(),
+      );
+      expect(known).toContain("Total results: 19");
+      expect(known).toContain("Showing results: 2-3 of 19");
+    } finally {
+      server.stop(true);
+    }
   });
 
   it("returns validation errors for invalid category and offset", async () => {
