@@ -224,6 +224,14 @@ describe("searxng-search plugin", () => {
     expect(output).toContain("Showing results: 2-3 of at least 3");
     expect(output).toContain(openAiExpectedWindow[0]?.url ?? "");
     expect(output).toContain(openAiExpectedWindow[1]?.url ?? "");
+
+    responses.set("openai|1", { ...pageOpenAI1, number_of_results: 19 });
+    const known = await websearch.execute(
+      { query: "openai", num_results: 2, offset: 1 },
+      buildContext(),
+    );
+    expect(known).toContain("Total results: 19");
+    expect(known).toContain("Showing results: 2-3 of 19");
   });
 
   it("returns validation errors for invalid category and offset", async () => {
