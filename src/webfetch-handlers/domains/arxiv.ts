@@ -85,8 +85,6 @@ export function isLikelyArxivErrorBody(content: string): boolean {
     normalized === "rate exceeded" ||
     normalized === "service unavailable." ||
     normalized === "service unavailable" ||
-    normalized === "service temporarily unavailable." ||
-    normalized === "service temporarily unavailable" ||
     normalized.includes("service temporarily unavailable") ||
     normalized.includes("too many requests")
   );
