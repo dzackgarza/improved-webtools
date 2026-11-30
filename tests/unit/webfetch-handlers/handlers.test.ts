@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import {
   extractArxivIdFromUrl,
   fetchArxivLibraryContent,
+  formatArxivServiceMessage,
+  isLikelyArxivErrorBody,
 } from "@webfetch-handlers/domains/arxiv.ts";
 import { buildGitHubCommandPlan, fetchGitHubContent } from "@webfetch-handlers/domains/github.ts";
 import {
@@ -583,6 +585,20 @@ describe("webfetch handler modules", () => {
         runCommand: async () => ({ stdoutText: "", stderrText: "", exitCode: 0 }),
       }),
     ).rejects.toThrow("wikipedia parse API error");
+  });
+
+  it("distinguishes arxiv service errors from ordinary prose", () => {
+    const url = new URL("https://export.arxiv.org/api/query");
+    for (const content of ["Rate exceeded", " RATE EXCEEDED. "]) {
+      expect(formatArxivServiceMessage({ url, content })).toContain("429 Rate exceeded");
+      expect(isLikelyArxivErrorBody(content)).toBe(true);
+    }
+    expect(isLikelyArxivErrorBody("Service unavailable.")).toBe(true);
+    expect(isLikelyArxivErrorBody("Service temporarily unavailable.")).toBe(true);
+    for (const content of ["Rate exceeded expectations", "Service unavailable analysis"]) {
+      expect(formatArxivServiceMessage({ url, content })).toBeUndefined();
+      expect(isLikelyArxivErrorBody(content)).toBe(false);
+    }
   });
 
   it("normalizes arxiv IDs across supported URL shapes", () => {
