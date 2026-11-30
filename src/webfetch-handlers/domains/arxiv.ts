@@ -50,7 +50,10 @@ function firstArxivQueryId(url: URL): string | undefined {
   if (ids === null) {
     return undefined;
   }
-  const first = ids.split(",").map((item) => item.trim()).find((item) => item.length > 0);
+  const first = ids
+    .split(",")
+    .map((item) => item.trim())
+    .find((item) => item.length > 0);
   return first?.replace(/^arxiv:/i, "");
 }
 
@@ -69,7 +72,9 @@ export function buildArxivFallbackUrl(url: URL): URL | undefined {
     return undefined;
   }
   const page = new URL("https://arxiv.org/search/");
-  page.search = new URLSearchParams({ query: query.trim(), searchtype: "all", source: "header" }).toString();
+  page.searchParams.set("query", query.trim());
+  page.searchParams.set("searchtype", "all");
+  page.searchParams.set("source", "header");
   return page;
 }
 
