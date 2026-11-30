@@ -220,7 +220,8 @@ describe("searxng-search plugin", () => {
     });
 
     expect(output).toContain("[improved-webtools diagnostic] ID: improved-webtools/websearch");
-    expect(output).toContain("Showing results: 2-3 of 0");
+    expect(output).toContain("Total results: at least 3");
+    expect(output).toContain("Showing results: 2-3 of at least 3");
     expect(output).toContain(openAiExpectedWindow[0]?.url ?? "");
     expect(output).toContain(openAiExpectedWindow[1]?.url ?? "");
   });
