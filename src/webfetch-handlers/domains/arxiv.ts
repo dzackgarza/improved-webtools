@@ -14,6 +14,19 @@ export const ARXIV_DOMAINS = ["arxiv.org", "www.arxiv.org"] as const;
 
 const ARXIV_ID_PATTERN = /^(?:[a-z.-]+\/\d{7}|\d{4}\.\d{4,5})$/i;
 
+const ARXIV_RATE_EXCEEDED = [
+  "arXiv API case: `429 Rate exceeded`.",
+  "Interpretation: this indicates arXiv server capacity pressure, not abusive request rate from your script.",
+  "Action: retry later with backoff; keep polite spacing (~3 seconds) between repeated API calls.",
+  "Reference: https://groups.google.com/a/arxiv.org/g/api/c/pNB3lnxf4mQ",
+].join("\n");
+const ARXIV_EXCESSIVE_USE = [
+  "arXiv API case: `503 Service Unavailable`.",
+  "Interpretation: this is the excessive-use signal from arXiv API ops.",
+  "Action: reduce request frequency, use smaller slices/paging, and keep polite spacing (~3 seconds) between repeated calls.",
+  "Reference: https://groups.google.com/a/arxiv.org/g/api/c/pNB3lnxf4mQ",
+].join("\n");
+
 export function formatArxivServiceMessage(input: {
   url: URL;
   statusCode?: number;
@@ -23,60 +36,41 @@ export function formatArxivServiceMessage(input: {
     return undefined;
   }
   const body = input.content.trim().toLowerCase();
-
   if (input.statusCode === 429 || body === "rate exceeded." || body === "rate exceeded") {
-    return [
-      "arXiv API case: `429 Rate exceeded`.",
-      "Interpretation: this indicates arXiv server capacity pressure, not abusive request rate from your script.",
-      "Action: retry later with backoff; keep polite spacing (~3 seconds) between repeated API calls.",
-      "Reference: https://groups.google.com/a/arxiv.org/g/api/c/pNB3lnxf4mQ",
-    ].join("\n");
+    return ARXIV_RATE_EXCEEDED;
   }
-
   if (input.statusCode === 503) {
-    return [
-      "arXiv API case: `503 Service Unavailable`.",
-      "Interpretation: this is the excessive-use signal from arXiv API ops.",
-      "Action: reduce request frequency, use smaller slices/paging, and keep polite spacing (~3 seconds) between repeated calls.",
-      "Reference: https://groups.google.com/a/arxiv.org/g/api/c/pNB3lnxf4mQ",
-    ].join("\n");
+    return ARXIV_EXCESSIVE_USE;
   }
-
   return undefined;
 }
 
+function firstArxivQueryId(url: URL): string | undefined {
+  const ids = url.searchParams.get("id_list");
+  if (ids === null) {
+    return undefined;
+  }
+  const first = ids.split(",").map((item) => item.trim()).find((item) => item.length > 0);
+  return first?.replace(/^arxiv:/i, "");
+}
+
 export function buildArxivFallbackUrl(url: URL): URL | undefined {
-  if (!hostMatchesDomain(url.hostname, "arxiv.org")) {
+  if (!hostMatchesDomain(url.hostname, "arxiv.org") || url.pathname !== "/api/query") {
     return undefined;
   }
-  if (url.pathname !== "/api/query") {
+  const id = firstArxivQueryId(url);
+  if (id !== undefined) {
+    const page = new URL("https://arxiv.org/");
+    page.pathname = `/abs/${id}`;
+    return page;
+  }
+  const query = url.searchParams.get("search_query");
+  if (query === null || query.trim().length === 0) {
     return undefined;
   }
-
-  const rawIdList = url.searchParams.get("id_list");
-  if (rawIdList !== null) {
-    const firstId = rawIdList
-      .split(",")
-      .map((item) => item.trim())
-      .find((item) => item.length > 0);
-    if (firstId !== undefined) {
-      const normalizedId = firstId.replace(/^arxiv:/i, "");
-      const fallback = new URL("https://arxiv.org/");
-      fallback.pathname = `/abs/${normalizedId}`;
-      return fallback;
-    }
-  }
-
-  const rawSearch = url.searchParams.get("search_query");
-  if (rawSearch !== null && rawSearch.trim().length > 0) {
-    const fallback = new URL("https://arxiv.org/search/");
-    fallback.searchParams.set("query", rawSearch.trim());
-    fallback.searchParams.set("searchtype", "all");
-    fallback.searchParams.set("source", "header");
-    return fallback;
-  }
-
-  return undefined;
+  const page = new URL("https://arxiv.org/search/");
+  page.search = new URLSearchParams({ query: query.trim(), searchtype: "all", source: "header" }).toString();
+  return page;
 }
 
 export function isLikelyArxivErrorBody(content: string): boolean {
