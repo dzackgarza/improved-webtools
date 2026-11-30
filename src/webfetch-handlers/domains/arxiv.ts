@@ -53,8 +53,8 @@ export function buildArxivFallbackUrl(url: URL): URL | undefined {
     return undefined;
   }
 
-  const rawIdList = (url.searchParams.get("id_list") ?? "").trim();
-  if (rawIdList.length > 0) {
+  const rawIdList = url.searchParams.get("id_list");
+  if (rawIdList !== null) {
     const firstId = rawIdList
       .split(",")
       .map((item) => item.trim())
@@ -67,10 +67,10 @@ export function buildArxivFallbackUrl(url: URL): URL | undefined {
     }
   }
 
-  const rawSearch = (url.searchParams.get("search_query") ?? "").trim();
-  if (rawSearch.length > 0) {
+  const rawSearch = url.searchParams.get("search_query");
+  if (rawSearch !== null && rawSearch.trim().length > 0) {
     const fallback = new URL("https://arxiv.org/search/");
-    fallback.searchParams.set("query", rawSearch);
+    fallback.searchParams.set("query", rawSearch.trim());
     fallback.searchParams.set("searchtype", "all");
     fallback.searchParams.set("source", "header");
     return fallback;
