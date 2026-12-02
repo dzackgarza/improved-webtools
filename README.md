@@ -59,7 +59,7 @@ Add the MCP server to your configuration:
       "command": [
         "uvx",
         "--from",
-        "git+https://github.com/dzack/opencode-plugins#subdirectory=improved-webtools/mcp-server",
+        "git+https://github.com/dzackgarza/improved-webtools#subdirectory=mcp-server",
         "improved-webtools-mcp"
       ]
     }

@@ -94,7 +94,9 @@ class TestWebSearch:
         assert result is not None
 
 
-@pytest.mark.parametrize("build_args", [["--wheel"], []], ids=["direct-wheel", "sdist-wheel"])
+@pytest.mark.parametrize(
+    "build_args", [["--wheel"], [], None], ids=["direct-wheel", "sdist-wheel", "git-subdirectory"]
+)
 async def test_webfetch_cache_wire_contract(tmp_path, build_args):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from threading import Thread
@@ -102,20 +104,31 @@ async def test_webfetch_cache_wire_contract(tmp_path, build_args):
     from fastmcp.client.transports import StdioTransport
 
     project = Path(__file__).resolve().parents[1]
-    dist = tmp_path / "dist"
     runtime = project / "_improved_webtools_runtime"
-    runtime.mkdir(exist_ok=True)
-    stale = runtime / "not-a-generated-bundle.test-cache"
-    try:
-        stale.write_text("cached content", encoding="utf-8")
-        subprocess.run(
-            ["uv", "build", *build_args, "--out-dir", str(dist)], cwd=project, check=True
-        )
-    finally:
-        stale.unlink()
-    (wheel,) = dist.glob("*.whl")
-    with zipfile.ZipFile(wheel) as archive:
-        runtime_entries = {name for name in archive.namelist() if name.startswith(runtime.name + "/")}
+    if build_args is None:
+        revision = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=project, text=True
+        ).strip()
+        install_source = f"git+{project.parent.as_uri()}@{revision}#subdirectory=mcp-server"
+    else:
+        dist = tmp_path / "dist"
+        runtime.mkdir(exist_ok=True)
+        stale = runtime / "not-a-generated-bundle.test-cache"
+        try:
+            stale.write_text("cached content", encoding="utf-8")
+            subprocess.run(
+                ["uv", "build", *build_args, "--out-dir", str(dist)], cwd=project, check=True
+            )
+        finally:
+            stale.unlink()
+        (wheel,) = dist.glob("*.whl")
+        with zipfile.ZipFile(wheel) as archive:
+            runtime_entries = {name for name in archive.namelist() if name.startswith(runtime.name + "/")}
+        assert runtime_entries == {
+            runtime.name + "/run-tool.js",
+            runtime.name + "/src/index.js",
+        }
+        install_source = str(wheel)
     search_response = (
         project.parent / "tests/fixtures/real/searxng/openai-page1.json"
     ).read_bytes()
@@ -148,9 +161,10 @@ async def test_webfetch_cache_wire_contract(tmp_path, build_args):
     url = f"http://127.0.0.1:{httpd.server_port}/"
     transport = StdioTransport(
         command="uvx",
-        args=["--from", str(wheel), "improved-webtools-mcp"],
+        args=["--from", install_source, "improved-webtools-mcp"],
         cwd=str(tmp_path),
         env={
+            **({"UV_CACHE_DIR": str(tmp_path / "uv-cache")} if build_args is None else {}),
             "SEARXNG_INSTANCE_URL": url,
             "WEBFETCH_CACHE_ENABLED": "1",
             "WEBFETCH_CACHE_DIR": str(tmp_path / "cache") if build_args else "cache",
@@ -203,10 +217,6 @@ async def test_webfetch_cache_wire_contract(tmp_path, build_args):
             assert "https://openai.com/" in search.content[0].text
             assert "Official site" in search.content[0].text
             assert (tmp_path / "cache").is_dir()
-            assert runtime_entries == {
-                runtime.name + "/run-tool.js",
-                runtime.name + "/src/index.js",
-            }
     finally:
         httpd.shutdown()
         thread.join()
