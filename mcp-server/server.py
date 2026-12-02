@@ -26,9 +26,9 @@ mcp = FastMCP(
 )
 
 SERVER_DIR = Path(__file__).parent.resolve()
-PROJECT_ROOT = SERVER_DIR.parent
-MCP_SHIM = PROJECT_ROOT.parent / "opencode-plugin-mcp-shim" / "run-tool.ts"
-PLUGIN_ENTRY = PROJECT_ROOT / "src" / "index.ts"
+RUNTIME_DIR = SERVER_DIR / "_improved_webtools_runtime"
+MCP_SHIM = RUNTIME_DIR / "run-tool.js"
+PLUGIN_ENTRY = RUNTIME_DIR / "src" / "index.js"
 
 
 def _run_tool(tool_name: str, args: dict) -> str:
@@ -45,7 +45,7 @@ def _run_tool(tool_name: str, args: dict) -> str:
 
     result = subprocess.run(
         cmd,
-        cwd=str(PROJECT_ROOT),
+        cwd=str(RUNTIME_DIR),
         capture_output=True,
         text=True,
         timeout=30,

@@ -53,3 +53,13 @@ jobs:
     with:
       gate: pr-description-checklist
       profile: 'bun'
+  mcp-package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: astral-sh/setup-uv@v6
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends curl w3m
+      - run: uv run --locked --project mcp-server pytest -q mcp-server/tests/test_server.py -k cache_wire_contract

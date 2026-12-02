@@ -455,7 +455,7 @@ wheels = [
 [[package]]
 name = "improved-webtools-mcp"
 version = "1.0.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "fastmcp" },
 ]

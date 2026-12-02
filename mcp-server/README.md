@@ -5,11 +5,13 @@ FastMCP wrapper providing `webfetch` and `websearch` capabilities.
 
 ## Installation
 
+Install Python 3.11+, uv, Bun, curl and w3m. Set `SEARXNG_INSTANCE_URL` to a reachable SearxNG instance. The Python build bundles the repository’s TypeScript plugin and the shared MCP shim from their locked dependencies; no sibling checkout or manual npm installation is needed.
+
 Set up the environment and install dependencies:
 
 ```bash
 cd ./improved-webtools/mcp-server
-uv sync --dev
+uv sync --locked --dev
 ```
 
 ### Local Run
@@ -19,6 +21,8 @@ Execute the MCP server locally:
 ```bash
 uv run improved-webtools-mcp
 ```
+
+After editing the TypeScript plugin or shim dependency in a local checkout, rebuild the editable installation with `uv sync --locked --dev --reinstall-package improved-webtools-mcp`.
 
 ### Configuration
 
@@ -32,7 +36,7 @@ Add the server to your OpenCode configuration:
       "command": [
         "uvx",
         "--from",
-        "git+https://github.com/dzack/opencode-plugins#subdirectory=improved-webtools/mcp-server",
+        "git+https://github.com/dzackgarza/improved-webtools#subdirectory=mcp-server",
         "improved-webtools-mcp"
       ]
     }
@@ -59,15 +63,11 @@ Searches the web using specific query parameters.
 - `offset?`: (number) Result pagination offset.
 - `recency?`: (number) Filter by recency.
 
-The server delegates tool execution to the TypeScript plugin through `opencode-plugin-mcp-shim/run-tool.ts`.
+The installed wheel contains Bun bundles of the TypeScript plugin and the pinned upstream `opencode-plugin-mcp-shim/run-tool.ts`. Both tools execute those assets from the installed package.
 
 ## Integration test
 
-The cache contract test runs the actual MCP server, sibling shim, and Bun plugin
-against a versioned loopback HTTP server. Install the TypeScript dependencies
-with `bun install --frozen-lockfile` in the project root, clone
-[opencode-plugin-mcp-shim](https://github.com/dzackgarza/opencode-plugin-mcp-shim)
-as a sibling checkout, and ensure `curl` and `w3m` are installed. Then run:
+The cache contract regression builds the wheel directly and through the source distribution, runs its installed CLI via `uvx` from outside the checkout, and checks actual fetch content, cache behavior, and search results against a loopback HTTP server. Ensure Bun, curl and w3m are installed. Then run:
 
 ```bash
 cd mcp-server

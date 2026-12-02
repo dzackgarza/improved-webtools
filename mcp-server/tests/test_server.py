@@ -4,6 +4,7 @@ Tests for improved-webtools FastMCP server.
 Run with: uv run pytest tests/
 """
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -92,10 +93,22 @@ class TestWebSearch:
         assert result is not None
 
 
-async def test_webfetch_cache_wire_contract(tmp_path):
+@pytest.mark.parametrize("build_args", [["--wheel"], []], ids=["direct-wheel", "sdist-wheel"])
+async def test_webfetch_cache_wire_contract(tmp_path, build_args):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from threading import Thread
+    from urllib.parse import urlsplit
     from fastmcp.client.transports import StdioTransport
+
+    project = Path(__file__).resolve().parents[1]
+    dist = tmp_path / "dist"
+    subprocess.run(
+        ["uv", "build", *build_args, "--out-dir", str(dist)], cwd=project, check=True
+    )
+    (wheel,) = dist.glob("*.whl")
+    search_response = (
+        project.parent / "tests/fixtures/real/searxng/openai-page1.json"
+    ).read_bytes()
 
     class VersionedPage(BaseHTTPRequestHandler):
         document = b"<html><body>First revision</body></html>"
@@ -108,7 +121,13 @@ async def test_webfetch_cache_wire_contract(tmp_path):
             self.end_headers()
 
         def do_GET(self):
-            if self.path != "/health":
+            if urlsplit(self.path).path == "/search":
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(search_response)
+                return
+            if self.path != "/":
                 type(self).reads += 1
             self.do_HEAD()
             self.wfile.write(self.document)
@@ -118,10 +137,11 @@ async def test_webfetch_cache_wire_contract(tmp_path):
     thread.start()
     url = f"http://127.0.0.1:{httpd.server_port}/"
     transport = StdioTransport(
-        command=sys.executable,
-        args=[str(Path(__file__).parent.parent / "server.py")],
+        command="uvx",
+        args=["--from", str(wheel), "improved-webtools-mcp"],
+        cwd=str(tmp_path),
         env={
-            "SEARXNG_INSTANCE_URL": url + "health",
+            "SEARXNG_INSTANCE_URL": url,
             "WEBFETCH_CACHE_ENABLED": "1",
             "WEBFETCH_CACHE_DIR": str(tmp_path / "cache"),
             "WEBFETCH_CACHE_TTL_DAYS": "1",
@@ -140,6 +160,7 @@ async def test_webfetch_cache_wire_contract(tmp_path):
                 field = schema["$defs"][field["$ref"].rsplit("/", 1)[1]]
             assert field["type"] == "boolean"
 
+            url += "document"
             initial = await mcp_client.call_tool("webfetch", {"url": url})
             assert not initial.is_error
             assert "First revision" in initial.content[0].text
@@ -164,6 +185,13 @@ async def test_webfetch_cache_wire_contract(tmp_path):
             assert not latest.is_error
             assert "Second revision" in latest.content[0].text
             assert VersionedPage.reads == 2
+
+            search = await mcp_client.call_tool(
+                "websearch", {"query": "openai", "num_results": 1}
+            )
+            assert not search.is_error
+            assert "https://openai.com/" in search.content[0].text
+            assert "Official site" in search.content[0].text
     finally:
         httpd.shutdown()
         thread.join()
