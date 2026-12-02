@@ -36,33 +36,41 @@ async function provisionConfig(root: string) {
     signal: AbortSignal.timeout(60_000),
   });
   const status = await install.exited;
-  if (status !== 0) throw new Error(`OpenCode config dependency installation exited ${status}.`);
+  if (status !== 0) {
+    throw new Error(`OpenCode config dependency installation exited ${status}.`);
+  }
 }
 
 async function startServer(root: string) {
   const port = await getPort();
   const url = `http://127.0.0.1:${port}`;
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("OPENCODE_")));
-  const child = spawn(join(TOOL_DIR, "node_modules/.bin/opencode"), ["serve", "--hostname=127.0.0.1", `--port=${port}`], {
-    cwd: TOOL_DIR,
-    env: {
-      ...env,
-      HOME: root,
-      XDG_CONFIG_HOME: join(root, "config"),
-      XDG_DATA_HOME: join(root, "data"),
-      XDG_CACHE_HOME: join(root, "cache"),
-      XDG_STATE_HOME: join(root, "state"),
-      OPENCODE_DISABLE_DEFAULT_PLUGINS: "true",
-      OPENCODE_DISABLE_AUTOUPDATE: "true",
-      OPENCODE_DISABLE_MODELS_FETCH: "true",
-      OPENCODE_DISABLE_PROJECT_CONFIG: "true",
-      OPENCODE_CONFIG_CONTENT: JSON.stringify({
-        model: `${TEST_PROVIDER}/${TEST_MODEL}`,
-        plugin: [pluginUrl],
-        permission: { webfetch: "allow" },
-      }),
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith("OPENCODE_")),
+  );
+  const child = spawn(
+    join(TOOL_DIR, "node_modules/.bin/opencode"),
+    ["serve", "--hostname=127.0.0.1", `--port=${port}`],
+    {
+      cwd: TOOL_DIR,
+      env: {
+        ...env,
+        HOME: root,
+        XDG_CONFIG_HOME: join(root, "config"),
+        XDG_DATA_HOME: join(root, "data"),
+        XDG_CACHE_HOME: join(root, "cache"),
+        XDG_STATE_HOME: join(root, "state"),
+        OPENCODE_DISABLE_DEFAULT_PLUGINS: "true",
+        OPENCODE_DISABLE_AUTOUPDATE: "true",
+        OPENCODE_DISABLE_MODELS_FETCH: "true",
+        OPENCODE_DISABLE_PROJECT_CONFIG: "true",
+        OPENCODE_CONFIG_CONTENT: JSON.stringify({
+          model: `${TEST_PROVIDER}/${TEST_MODEL}`,
+          plugin: [pluginUrl],
+          permission: { webfetch: "allow" },
+        }),
+      },
     },
-  });
+  );
   const exited = new Promise<void>((resolve) => child.once("close", () => resolve()));
   const close = async () => {
     child.kill("SIGKILL");
@@ -71,7 +79,10 @@ async function startServer(root: string) {
   try {
     await new Promise<void>((resolve, reject) => {
       let output = "";
-      const timer = setTimeout(() => reject(new Error(`OpenCode startup timed out:\n${output}`)), 30_000);
+      const timer = setTimeout(
+        () => reject(new Error(`OpenCode startup timed out:\n${output}`)),
+        30_000,
+      );
       child.stdout.on("data", (chunk) => {
         output += chunk.toString();
         if (output.includes(`opencode server listening on ${url}`)) {
@@ -79,9 +90,17 @@ async function startServer(root: string) {
           resolve();
         }
       });
-      child.stderr.on("data", (chunk) => { output += chunk.toString(); });
-      child.once("error", (error) => { clearTimeout(timer); reject(error); });
-      child.once("exit", (status) => { clearTimeout(timer); reject(new Error(`OpenCode exited ${status}:\n${output}`)); });
+      child.stderr.on("data", (chunk) => {
+        output += chunk.toString();
+      });
+      child.once("error", (error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+      child.once("exit", (status) => {
+        clearTimeout(timer);
+        reject(new Error(`OpenCode exited ${status}:\n${output}`));
+      });
     });
     return { url, close };
   } catch (error) {
@@ -165,7 +184,9 @@ export function openCodeFixture() {
     }
   }, 90_000);
   afterAll(async () => {
-    if (root !== undefined) await rm(root, { recursive: true, force: true });
+    if (root !== undefined) {
+      await rm(root, { recursive: true, force: true });
+    }
   });
   return {
     listTools: () => listTools(root),
