@@ -26,10 +26,10 @@ type ListedTool = z.infer<typeof listedToolSchema>;
 async function provisionConfig(root: string) {
   const config = join(root, "config", "opencode");
   await mkdir(config, { recursive: true });
-  for (const name of ["package.json", "package-lock.json"]) {
+  for (const name of ["package.json", "bun.lock", "package-lock.json"]) {
     await copyFile(join(TOOL_DIR, "tests/fixtures/opencode-config", name), join(config, name));
   }
-  const install = Bun.spawn(["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"], {
+  const install = Bun.spawn(["bun", "install", "--frozen-lockfile", "--ignore-scripts"], {
     cwd: config,
     stdout: "inherit",
     stderr: "inherit",

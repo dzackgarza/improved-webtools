@@ -29,6 +29,7 @@ SERVER_DIR = Path(__file__).parent.resolve()
 RUNTIME_DIR = SERVER_DIR / "_improved_webtools_runtime"
 MCP_SHIM = RUNTIME_DIR / "run-tool.js"
 PLUGIN_ENTRY = RUNTIME_DIR / "src" / "index.js"
+PROJECT_ROOT = SERVER_DIR.parent
 
 
 def _run_tool(tool_name: str, args: dict) -> str:
@@ -45,7 +46,7 @@ def _run_tool(tool_name: str, args: dict) -> str:
 
     result = subprocess.run(
         cmd,
-        cwd=str(RUNTIME_DIR),
+        cwd=str(PROJECT_ROOT) if (PROJECT_ROOT / "src/index.ts").is_file() else None,
         capture_output=True,
         text=True,
         timeout=30,

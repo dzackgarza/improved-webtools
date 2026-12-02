@@ -6,6 +6,7 @@ Run with: uv run pytest tests/
 
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -102,10 +103,19 @@ async def test_webfetch_cache_wire_contract(tmp_path, build_args):
 
     project = Path(__file__).resolve().parents[1]
     dist = tmp_path / "dist"
-    subprocess.run(
-        ["uv", "build", *build_args, "--out-dir", str(dist)], cwd=project, check=True
-    )
+    runtime = project / "_improved_webtools_runtime"
+    runtime.mkdir(exist_ok=True)
+    stale = runtime / "not-a-generated-bundle.test-cache"
+    try:
+        stale.write_text("cached content", encoding="utf-8")
+        subprocess.run(
+            ["uv", "build", *build_args, "--out-dir", str(dist)], cwd=project, check=True
+        )
+    finally:
+        stale.unlink()
     (wheel,) = dist.glob("*.whl")
+    with zipfile.ZipFile(wheel) as archive:
+        runtime_entries = {name for name in archive.namelist() if name.startswith(runtime.name + "/")}
     search_response = (
         project.parent / "tests/fixtures/real/searxng/openai-page1.json"
     ).read_bytes()
@@ -143,7 +153,7 @@ async def test_webfetch_cache_wire_contract(tmp_path, build_args):
         env={
             "SEARXNG_INSTANCE_URL": url,
             "WEBFETCH_CACHE_ENABLED": "1",
-            "WEBFETCH_CACHE_DIR": str(tmp_path / "cache"),
+            "WEBFETCH_CACHE_DIR": str(tmp_path / "cache") if build_args else "cache",
             "WEBFETCH_CACHE_TTL_DAYS": "1",
             "IMPROVED_WEBTOOLS_DEBUG_MODE": "0",
         },
@@ -192,6 +202,11 @@ async def test_webfetch_cache_wire_contract(tmp_path, build_args):
             assert not search.is_error
             assert "https://openai.com/" in search.content[0].text
             assert "Official site" in search.content[0].text
+            assert (tmp_path / "cache").is_dir()
+            assert runtime_entries == {
+                runtime.name + "/run-tool.js",
+                runtime.name + "/src/index.js",
+            }
     finally:
         httpd.shutdown()
         thread.join()

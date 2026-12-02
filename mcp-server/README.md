@@ -73,3 +73,5 @@ The cache contract regression builds the wheel directly and through the source d
 cd mcp-server
 uv run --locked pytest -q -k cache_wire_contract
 ```
+
+Relative `WEBFETCH_CACHE_DIR` paths resolve from the server launch directory for an installed wheel, or from the repository root for an editable checkout. The wheel contains only the two generated runtime bundles, never the webfetch cache.

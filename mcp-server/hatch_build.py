@@ -53,4 +53,5 @@ class CustomBuildHook(BuildHookInterface):
                 cwd=shim,
                 check=True,
             )
-        build_data["force_include"][str(runtime)] = runtime.name
+        for name in ("run-tool.js", "src/index.js"):
+            build_data["force_include"][str(runtime / name)] = f"{runtime.name}/{name}"
