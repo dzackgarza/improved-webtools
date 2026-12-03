@@ -4,6 +4,7 @@ Tests for improved-webtools FastMCP server.
 Run with: uv run pytest tests/
 """
 
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -94,41 +95,49 @@ class TestWebSearch:
         assert result is not None
 
 
+@pytest.fixture
+def install_source(tmp_path, build_args):
+    project = Path(__file__).resolve().parents[1]
+    runtime = project / "_improved_webtools_runtime"
+    if build_args is None:
+        git = shutil.which("git")
+        assert git is not None, "Git is required for the Git-subdirectory installation test"
+        revision = subprocess.check_output(
+            [git, "rev-parse", "HEAD"], cwd=project, text=True
+        ).strip()
+        return f"git+{project.parent.as_uri()}@{revision}#subdirectory=mcp-server"
+    uv = shutil.which("uv")
+    assert uv is not None, "uv is required to build the package under test"
+    dist = tmp_path / "dist"
+    runtime.mkdir(exist_ok=True)
+    stale = runtime / "not-a-generated-bundle.test-cache"
+    try:
+        stale.write_text("cached content", encoding="utf-8")
+        subprocess.run(
+            [uv, "build", *build_args, "--out-dir", str(dist)], cwd=project, check=True
+        )
+    finally:
+        stale.unlink()
+    (wheel,) = dist.glob("*.whl")
+    with zipfile.ZipFile(wheel) as archive:
+        runtime_entries = {name for name in archive.namelist() if name.startswith(runtime.name + "/")}
+    assert runtime_entries == {
+        runtime.name + "/run-tool.js",
+        runtime.name + "/src/index.js",
+    }
+    return str(wheel)
+
+
 @pytest.mark.parametrize(
     "build_args", [["--wheel"], [], None], ids=["direct-wheel", "sdist-wheel", "git-subdirectory"]
 )
-async def test_webfetch_cache_wire_contract(tmp_path, build_args):
+async def test_webfetch_cache_wire_contract(tmp_path, build_args, install_source):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from threading import Thread
     from urllib.parse import urlsplit
     from fastmcp.client.transports import StdioTransport
 
     project = Path(__file__).resolve().parents[1]
-    runtime = project / "_improved_webtools_runtime"
-    if build_args is None:
-        revision = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=project, text=True
-        ).strip()
-        install_source = f"git+{project.parent.as_uri()}@{revision}#subdirectory=mcp-server"
-    else:
-        dist = tmp_path / "dist"
-        runtime.mkdir(exist_ok=True)
-        stale = runtime / "not-a-generated-bundle.test-cache"
-        try:
-            stale.write_text("cached content", encoding="utf-8")
-            subprocess.run(
-                ["uv", "build", *build_args, "--out-dir", str(dist)], cwd=project, check=True
-            )
-        finally:
-            stale.unlink()
-        (wheel,) = dist.glob("*.whl")
-        with zipfile.ZipFile(wheel) as archive:
-            runtime_entries = {name for name in archive.namelist() if name.startswith(runtime.name + "/")}
-        assert runtime_entries == {
-            runtime.name + "/run-tool.js",
-            runtime.name + "/src/index.js",
-        }
-        install_source = str(wheel)
     search_response = (
         project.parent / "tests/fixtures/real/searxng/openai-page1.json"
     ).read_bytes()

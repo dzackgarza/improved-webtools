@@ -18,6 +18,9 @@ class CustomBuildHook(BuildHookInterface):
             for name in ("src", "package.json", "bun.lock"):
                 build_data["force_include"][str(source / name)] = f"plugin-source/{name}"
             return
+        bun = shutil.which("bun")
+        if bun is None:
+            raise FileNotFoundError("Bun is required to build the MCP runtime bundles")
         runtime = root / "_improved_webtools_runtime"
         with TemporaryDirectory() as directory:
             staging = Path(directory)
@@ -31,14 +34,14 @@ class CustomBuildHook(BuildHookInterface):
                 shutil.copy2(root / name, shim / name)
             for package in (plugin, shim):
                 subprocess.run(
-                    ["bun", "install", "--production", "--frozen-lockfile", "--ignore-scripts"],
+                    [bun, "install", "--production", "--frozen-lockfile", "--ignore-scripts"],
                     cwd=package,
                     check=True,
                 )
             (runtime / "src").mkdir(parents=True, exist_ok=True)
             subprocess.run(
                 [
-                    "bun", "build", "--target=bun", "--outfile",
+                    bun, "build", "--target=bun", "--outfile",
                     str(runtime / "src/index.js"), "src/index.ts",
                 ],
                 cwd=plugin,
@@ -46,7 +49,7 @@ class CustomBuildHook(BuildHookInterface):
             )
             subprocess.run(
                 [
-                    "bun", "build", "--target=bun", "--outfile",
+                    bun, "build", "--target=bun", "--outfile",
                     str(runtime / "run-tool.js"),
                     "node_modules/@dzackgarza/opencode-plugin-mcp-shim/run-tool.ts",
                 ],
