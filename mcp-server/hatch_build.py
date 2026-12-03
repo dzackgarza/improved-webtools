@@ -16,7 +16,9 @@ class CustomBuildHook(BuildHookInterface):
             source = root.parent
         if self.target_name == "sdist":
             for name in ("src", "package.json", "bun.lock"):
-                build_data["force_include"][str(source / name)] = f"plugin-source/{name}"
+                build_data["force_include"][str(source / name)] = (
+                    f"plugin-source/{name}"
+                )
             return
         bun = shutil.which("bun")
         if bun is None:
@@ -34,22 +36,35 @@ class CustomBuildHook(BuildHookInterface):
                 shutil.copy2(root / name, shim / name)
             for package in (plugin, shim):
                 subprocess.run(
-                    [bun, "install", "--production", "--frozen-lockfile", "--ignore-scripts"],
+                    [
+                        bun,
+                        "install",
+                        "--production",
+                        "--frozen-lockfile",
+                        "--ignore-scripts",
+                    ],
                     cwd=package,
                     check=True,
                 )
             (runtime / "src").mkdir(parents=True, exist_ok=True)
             subprocess.run(
                 [
-                    bun, "build", "--target=bun", "--outfile",
-                    str(runtime / "src/index.js"), "src/index.ts",
+                    bun,
+                    "build",
+                    "--target=bun",
+                    "--outfile",
+                    str(runtime / "src/index.js"),
+                    "src/index.ts",
                 ],
                 cwd=plugin,
                 check=True,
             )
             subprocess.run(
                 [
-                    bun, "build", "--target=bun", "--outfile",
+                    bun,
+                    "build",
+                    "--target=bun",
+                    "--outfile",
                     str(runtime / "run-tool.js"),
                     "node_modules/@dzackgarza/opencode-plugin-mcp-shim/run-tool.ts",
                 ],
