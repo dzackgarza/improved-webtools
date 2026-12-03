@@ -1,0 +1,7 @@
+{
+  "name": "improved-webtools-mcp-runtime",
+  "private": true,
+  "dependencies": {
+    "@dzackgarza/opencode-plugin-mcp-shim": "git+https://github.com/dzackgarza/opencode-plugin-mcp-shim.git#3f9a333816e35dfa58509f9d9f1251942db1044b"
+  }
+}

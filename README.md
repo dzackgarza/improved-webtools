@@ -59,7 +59,7 @@ Add the MCP server to your configuration:
       "command": [
         "uvx",
         "--from",
-        "git+https://github.com/dzack/opencode-plugins#subdirectory=improved-webtools/mcp-server",
+        "git+https://github.com/dzackgarza/improved-webtools#subdirectory=mcp-server",
         "improved-webtools-mcp"
       ]
     }
@@ -142,6 +142,8 @@ just mcp-test
 just reddit-live-verify
 YTDLP_COOKIES_FILE=/abs/path/to/youtube.cookies just youtube-live-verify
 ```
+
+The OpenCode integration fixture installs its pinned dependencies with Bun and `bun.lock`. It also retains `package-lock.json` as compatibility metadata for OpenCode 1.18.18, whose configuration dependency check otherwise attempts a fresh installation. The tests do not require the npm executable.
 
 `just reddit-live-verify` runs the live Reddit handler against Arctic Shift and proves the nested-comment render path. The plugin resolves subreddit-prefixed post permalinks, `/comments/<post-id>` permalinks, and `redd.it/<post-id>` links by exact ID. It rejects collapsed archive trees and trees containing fewer comments than the archive post reports, propagating the reason as a tool error. A successful response describes the returned Arctic Shift archive tree, not independently verified coverage of the current live Reddit thread (archive counts may lag).
 

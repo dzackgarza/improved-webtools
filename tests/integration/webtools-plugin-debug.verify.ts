@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { listTools, resolvedTool } from "./opencode-server";
+import { openCodeFixture, resolvedTool } from "./opencode-server";
+
+const { listTools } = openCodeFixture();
 
 describe("improved-webtools manual debug integration", () => {
   it("registers the non-shadowing debug aliases through OpenCode", async () => {

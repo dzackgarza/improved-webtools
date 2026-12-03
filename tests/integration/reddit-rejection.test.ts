@@ -1,5 +1,7 @@
 import { expect, it } from "bun:test";
-import { executePluginWebFetch } from "./opencode-server";
+import { openCodeFixture } from "./opencode-server";
+
+const { executePluginWebFetch } = openCodeFixture();
 
 const postUrl = "https://www.reddit.com/r/OpenAI/comments/1hn44qh/post/";
 const fixtureDirectory = new URL("../fixtures/real/reddit/", import.meta.url);

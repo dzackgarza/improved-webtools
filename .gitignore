@@ -9,3 +9,6 @@ lcov.info
 .lcov.info.*.tmp
 !.envrc
 .serena/
+
+# Generated MCP wheel assets
+/mcp-server/_improved_webtools_runtime/

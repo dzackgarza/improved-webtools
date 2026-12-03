@@ -1,0 +1,15 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "improved-webtools-mcp-runtime",
+      "dependencies": {
+        "@dzackgarza/opencode-plugin-mcp-shim": "git+https://github.com/dzackgarza/opencode-plugin-mcp-shim.git#3f9a333816e35dfa58509f9d9f1251942db1044b",
+      },
+    },
+  },
+  "packages": {
+    "@dzackgarza/opencode-plugin-mcp-shim": ["@dzackgarza/opencode-plugin-mcp-shim@github:dzackgarza/opencode-plugin-mcp-shim#3f9a333", { "bin": "run-tool.ts" }, "dzackgarza-opencode-plugin-mcp-shim-3f9a333", "sha512-P04eze+OBB/0H3LaLsT3am/9qmr3i8P8yBJ8gJJtfHUFtwLyXT6vTR/MGofG2XkKVRVhEYTZOKnljw/lMSnJIQ=="],
+  }
+}

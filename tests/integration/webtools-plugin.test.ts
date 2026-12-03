@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { executePluginWebFetch, listTools, resolvedTool } from "./opencode-server";
+import { openCodeFixture, resolvedTool } from "./opencode-server";
+
+const { executePluginWebFetch, listTools } = openCodeFixture();
 
 describe("improved-webtools live integration", () => {
   it("resolves the normal file plugin over the built-in web tools", async () => {
