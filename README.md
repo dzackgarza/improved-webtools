@@ -92,6 +92,18 @@ In debug mode the same behavior is exposed as `webfetch_debug`.
 
 - `overwrite_cache?`: (boolean) Set to `true` to bypass cached results and force a fresh fetch.
 
+**Complete content, never a slice:**
+
+`webfetch` returns the whole page. No parameter limits or truncates the result. This is the design.
+
+- A page of 20,000 tokens or fewer is returned inline.
+- A larger page is written to a file. The response gives the path and the token count.
+  Read the file with standard tools (`rg`, `jq`, a paged read) to its end.
+
+A tool that truncates a page lets an agent act as if it read the page when it read only the first part.
+In papers and long documents the conclusions, methods, references, bibliography, and related work are at the end.
+Read the whole file before you state what a page says. If you read only a part, say which part.
+
 **Special Handling:**
 
 - **ArXiv**: Routes `arxiv.org` URLs through a local artifact library.

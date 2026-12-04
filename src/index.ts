@@ -83,7 +83,8 @@ const WIKIPEDIA_API_USER_AGENT = (
 const WIKIPEDIA_CONVERTER_SCRIPT = decodeURIComponent(
   new URL("./scripts/wikipedia_html_to_markdown.py", import.meta.url).pathname,
 );
-const WEBFETCH_BASE_DESCRIPTION = "Use when you need to read a webpage URL as plain text content.";
+const WEBFETCH_BASE_DESCRIPTION = 
+  "Use when you need to read a webpage URL as plain text content. Returns the complete page, never a truncated slice: a page over the inline limit is saved to a file and the response gives its path. Read that file to its end before you rely on the page.";
 const WEBSEARCH_BASE_DESCRIPTION =
   "Use when you need to search the web. Optional categories for narrowing only: news, it, npm, pypi, st, gh, hf, ollama, hn, science, arx, cr, gos, se, aa, lg. Use offset and num_results to paginate.";
 
@@ -418,7 +419,7 @@ async function formatWebFetchOutput(input: {
       `Token count: ${tokenCount}`,
       `Saved full content: ${outputPath}`,
       `Full report exceeds inline limit (${WEBFETCH_INLINE_TOKEN_LIMIT} tokens).`,
-      "The saved report contains the full fetched content.",
+      "The saved report contains the full fetched content. Read it to its end before you rely on the page.",
     ].join("\n");
   }
 
