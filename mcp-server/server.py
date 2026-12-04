@@ -82,7 +82,7 @@ async def webfetch(
     """Use when you need to fetch a webpage URL as plain text. Handles GitHub, Reddit, YouTube, Wikipedia, and arXiv.
 
     Returns the complete page, never a truncated slice. A page over the inline limit is saved to a file
-    and the response gives its path. Read that file to its end before you rely on the page.
+    and the response gives its path. Read what the task needs from that file, and state only what you read.
     """
     try:
         match overwrite_cache:

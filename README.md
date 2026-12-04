@@ -98,11 +98,19 @@ In debug mode the same behavior is exposed as `webfetch_debug`.
 
 - A page of 20,000 tokens or fewer is returned inline.
 - A larger page is written to a file. The response gives the path and the token count.
-  Read the file with standard tools (`rg`, `jq`, a paged read) to its end.
+  Read the file with standard tools (`rg`, `jq`, a paged read).
 
-A tool that truncates a page lets an agent act as if it read the page when it read only the first part.
-In papers and long documents the conclusions, methods, references, bibliography, and related work are at the end.
-Read the whole file before you state what a page says. If you read only a part, say which part.
+The tool keeps the whole page available, and the reader decides how much to read. A search for the relevant
+parts is often enough, and a front-to-back read is sometimes necessary. The response for a saved page
+reminds the reader of three things:
+
+- What you did not read, you do not know. An inference about the unread part comes from priors,
+  and web pages change, so the prior is often wrong. In papers and long documents the conclusions,
+  methods, references, and related work are at the end.
+- A keyword search with no hits shows that those words are absent, not that the topic is absent.
+- If you use or cite the page and did not read all of it, say which parts you read.
+
+A tool that truncates the page removes this choice and hides that it did.
 
 **Special Handling:**
 

@@ -8,7 +8,7 @@ describe("improved-webtools live integration", () => {
     const tools = await listTools();
 
     expect(resolvedTool(tools, "webfetch").description).toBe(
-      "Use when you need to read a webpage URL as plain text content. Returns the complete page, never a truncated slice: a page over the inline limit is saved to a file and the response gives its path. Read that file to its end before you rely on the page.",
+      "Use when you need to read a webpage URL as plain text content. Returns the complete page, never a truncated slice: a page over the inline limit is saved to a file and the response gives its path. Read what the task needs from that file, and state only what you read.",
     );
     expect(resolvedTool(tools, "websearch").description).toContain(
       "Optional categories for narrowing only",
