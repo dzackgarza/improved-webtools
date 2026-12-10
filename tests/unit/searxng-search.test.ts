@@ -272,7 +272,6 @@ describe("searxng-search plugin", () => {
         new Response(
           JSON.stringify({
             query: "unused",
-            number_of_results: 0,
             results: [],
             answers: [],
             suggestions: [],

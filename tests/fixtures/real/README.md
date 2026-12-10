@@ -30,6 +30,10 @@ Most fixtures were captured on 2026-03-06 (UTC). The Reddit fixtures were captur
 
   - `curl "$SEARXNG_INSTANCE_URL/search?q=arxiv+lattice&format=json&pageno=1"`
 
+- `searxng/searxng-page1.json`
+
+  - `curl "$SEARXNG_INSTANCE_URL/search?q=searxng&format=json"`, captured 2026-12-10 (UTC)
+
 ## Reddit
 
 - `reddit/arctic-shift-post-1hn44qh.json`

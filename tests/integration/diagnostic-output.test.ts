@@ -41,7 +41,6 @@ function searchResponse(url: URL): Response {
   }
   return Response.json({
     query,
-    number_of_results: query === "empty" ? 0 : 1,
     results:
       query === "empty"
         ? []
