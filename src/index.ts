@@ -49,7 +49,6 @@ const searxngAnswerSchema = z
 
 const searxngResponseSchema = z.object({
   query: z.string(),
-  number_of_results: z.number().finite(),
   results: z.array(searxngResultSchema),
   answers: z.array(searxngAnswerSchema),
   suggestions: z.array(z.string()),
@@ -516,8 +515,6 @@ function formatResults(input: {
   const top = input.response.results.slice(0, input.limit);
   const start = top.length > 0 ? input.offset + 1 : 0;
   const end = input.offset + top.length;
-  const reportedTotal = input.response.number_of_results;
-  const total = reportedTotal === 0 && top.length > 0 ? `at least ${end}` : String(reportedTotal);
 
   const lines: string[] = [];
   lines.push(`Query: ${input.query}`);
@@ -525,9 +522,8 @@ function formatResults(input: {
     lines.push(`Category: ${input.category}`);
   }
   lines.push(`Offset: ${input.offset}`);
-  lines.push(`Total results: ${total}`);
   if (top.length > 0) {
-    lines.push(`Showing results: ${start}-${end} of ${total}`);
+    lines.push(`Showing results: ${start}-${end}`);
   } else {
     lines.push("Showing results: none");
   }

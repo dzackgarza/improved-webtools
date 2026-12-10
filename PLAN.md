@@ -6,7 +6,7 @@ The most pressing work is:
 
 2. [#47: Search stability and transparency](https://github.com/dzackgarza/improved-webtools/issues/47)
 
-   `websearch` can fail when SearXNG omits `number_of_results`. The source still throws instead of returning available rows. Upstream throttling and engine failures also remain hidden.
+   Upstream throttling and engine failures remain hidden in `websearch` output.
 
 3. [#48: Robust web fetching and rendering](https://github.com/dzackgarza/improved-webtools/issues/48)
 
@@ -86,7 +86,6 @@ Canonical sources:
 Current evidence:
 
 - `src/index.ts` emits passphrase text and references removed `ISSUES.md` reporting.
-- `src/index.ts` throws when `number_of_results` is missing.
 - #48 contains a recent static HTML extraction failure.
 - PR #56 remains open with failed checks and unresolved correctness claims.
 - #51 documents isolated installation failure from repository-relative adapter paths.
