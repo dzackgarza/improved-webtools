@@ -242,6 +242,37 @@ describe("searxng-search plugin", () => {
     }
   });
 
+  it("returns results from a SearXNG response that has no number_of_results field", async () => {
+    const page = z
+      .object({
+        results: z.array(z.object({ title: z.string(), url: z.string() }).passthrough()),
+      })
+      .passthrough()
+      .parse(fixtureJson("searxng/searxng-page1.json"));
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch() {
+        return new Response(JSON.stringify(page), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      },
+    });
+
+    try {
+      const { websearch } = await loadPlugin(server.url.href);
+      const output = await websearch.execute({ query: "searxng", num_results: 2 }, buildContext());
+
+      expect(output).toContain("Returned results: 2");
+      for (const [index, result] of page.results.slice(0, 2).entries()) {
+        expect(output).toContain(`${index + 1}. ${result.title.trim()}\n   URL: ${result.url}`);
+      }
+    } finally {
+      server.stop(true);
+    }
+  });
+
   it("returns validation errors for invalid category and offset", async () => {
     Reflect.set(
       globalThis,
