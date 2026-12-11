@@ -1,0 +1,2952 @@
+{
+  "_stage": "computed",
+  "projectId": "improved-webtools",
+  "project": {
+    "id": "improved-webtools",
+    "title": "Improved web tools architecture",
+    "metadata": {
+      "description": "Source-derived semantic architecture at 7d424949bfeb0d75cc67b662e98742df0dfcfa4c"
+    }
+  },
+  "specification": {
+    "tags": {
+      "build": {
+        "color": "tomato"
+      },
+      "external": {
+        "color": "grass"
+      },
+      "generated": {
+        "color": "blue"
+      },
+      "legacy": {
+        "color": "ruby"
+      },
+      "owned": {
+        "color": "orange"
+      },
+      "test": {
+        "color": "indigo"
+      },
+      "upstream": {
+        "color": "pink"
+      }
+    },
+    "elements": {
+      "repository": {
+        "style": {}
+      },
+      "application": {
+        "style": {}
+      },
+      "library": {
+        "style": {}
+      },
+      "subsystem": {
+        "style": {}
+      },
+      "datastore": {
+        "style": {
+          "shape": "cylinder"
+        }
+      },
+      "externalProcess": {
+        "style": {}
+      },
+      "externalService": {
+        "style": {}
+      },
+      "actor": {
+        "style": {}
+      }
+    },
+    "relationships": {},
+    "deployments": {},
+    "metadataKeys": [
+      "entrypoints",
+      "evidence",
+      "ownership",
+      "sourcePaths",
+      "sourceRevision",
+      "state"
+    ],
+    "customColors": {}
+  },
+  "elements": {
+    "project": {
+      "metadata": {
+        "sourcePaths": [
+          "package.json",
+          "src/index.ts",
+          "mcp-server/server.py"
+        ],
+        "ownership": "Repository-owned plugin, domain adapters and Python packaging bridge. OpenCode, FastMCP, the pinned opencode-plugin-mcp-shim, search/content services and command-line converters remain external dependencies. The tree contains no vendored application fork.",
+        "sourceRevision": "7d424949bfeb0d75cc67b662e98742df0dfcfa4c"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/package.json",
+          "title": "package.json"
+        },
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py",
+          "title": "mcp-server/server.py"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Bun/TypeScript; OpenCode plugin; Python/FastMCP",
+      "description": {
+        "txt": "Provides OpenCode websearch/webfetch tools backed by SearxNG, URL-specific extraction adapters and local command-line converters, plus a separately packaged FastMCP wrapper that invokes the same bundled plugin through Bun. Fetched content is returned inline or retained in local artifacts when too large."
+      },
+      "title": "Improved web tools",
+      "kind": "repository",
+      "id": "project"
+    },
+    "opencode": {
+      "metadata": {
+        "ownership": "External dependency; implementation is outside this repository"
+      },
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "technology": "Plugin API",
+      "description": {
+        "txt": "Loads the plugin and supplies permission requests, cancellation, metadata and logging context."
+      },
+      "title": "OpenCode host",
+      "kind": "externalService",
+      "id": "opencode"
+    },
+    "searx": {
+      "metadata": {
+        "ownership": "External dependency; implementation is outside this repository"
+      },
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "technology": "HTTP GET /search JSON",
+      "description": {
+        "txt": "Executes search queries and returns JSON results, answers, suggestions and engine status."
+      },
+      "title": "Configured SearxNG instance",
+      "kind": "externalService",
+      "id": "searx"
+    },
+    "content_services": {
+      "metadata": {
+        "ownership": "External dependency; implementation is outside this repository"
+      },
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "technology": "HTTPS and tool-specific protocols",
+      "description": {
+        "txt": "Serves ordinary web/PDF URLs, arXiv API/assets, MediaWiki parse data, Arctic Shift post/comment trees, YouTube media and GitHub content."
+      },
+      "title": "Content and metadata services",
+      "kind": "externalService",
+      "id": "content_services"
+    },
+    "converters": {
+      "metadata": {
+        "ownership": "External dependency; implementation is outside this repository"
+      },
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "technology": "Child process argv; some shell pipelines",
+      "description": {
+        "txt": "curl, w3m, gh, tar, Pandoc, uvx/yt-dlp/Whisper and the referenced Wikipedia conversion script perform retrieval or document/media conversion with caller process authority."
+      },
+      "title": "Local retrieval and conversion tools",
+      "kind": "externalProcess",
+      "id": "converters"
+    },
+    "shim": {
+      "metadata": {
+        "ownership": "External dependency; implementation is outside this repository"
+      },
+      "style": {},
+      "tags": [
+        "external"
+      ],
+      "technology": "Bun process; JSON argv/stdout",
+      "description": {
+        "txt": "The pinned external @dzackgarza/opencode-plugin-mcp-shim supplies tool invocation context and loads the bundled plugin in Bun."
+      },
+      "title": "Shared OpenCode-to-MCP shim",
+      "kind": "externalProcess",
+      "id": "shim"
+    },
+    "project.plugin": {
+      "metadata": {
+        "sourcePaths": "src/index.ts",
+        "entrypoints": "ImprovedWebSearchPlugin",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "OpenCode plugin API; Zod",
+      "description": {
+        "txt": "Constructs tool schemas, normal/debug identifiers, OpenCode permission/metadata integration and logging around the search/fetch workflows."
+      },
+      "title": "OpenCode plugin surface",
+      "kind": "application",
+      "id": "project.plugin"
+    },
+    "project.search": {
+      "metadata": {
+        "sourcePaths": "src/index.ts",
+        "entrypoints": [
+          "websearchTool.execute",
+          "buildQueryUrl",
+          "formatResults"
+        ],
+        "state": "Transient collected result pages; cancellation combines host abort and timeout.",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "fetch; AbortSignal; Zod",
+      "description": {
+        "txt": "Validates query/category/offset/limit, adds site restrictions and category bangs, maps recency to time ranges, requests result pages until the requested window is filled, validates response JSON and formats results/answers/suggestions/engine failures."
+      },
+      "title": "SearxNG query and result pipeline",
+      "kind": "subsystem",
+      "id": "project.search"
+    },
+    "project.fetching": {
+      "metadata": {
+        "sourcePaths": "src/index.ts",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "TypeScript; HTTP; child processes",
+      "description": {
+        "txt": "Selects a specialized domain adapter or a generic HTTP/PDF path, passes results through optional cache and final output formatting, and preserves explicit source/route metadata."
+      },
+      "title": "URL fetching pipeline",
+      "kind": "library",
+      "id": "project.fetching"
+    },
+    "project.domains": {
+      "metadata": {
+        "sourcePaths": [
+          "src/webfetch-handlers/domains/github.ts",
+          "src/webfetch-handlers/domains/arxiv.ts"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/github.ts",
+          "title": "src/webfetch-handlers/domains/github.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts",
+          "title": "src/webfetch-handlers/domains/arxiv.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "TypeScript",
+      "description": {
+        "txt": "Owns URL normalization and service-specific source interpretation rather than treating every page as generic HTML."
+      },
+      "title": "Domain-specific extraction adapters",
+      "kind": "library",
+      "id": "project.domains"
+    },
+    "project.mcp": {
+      "metadata": {
+        "sourcePaths": [
+          "mcp-server/server.py",
+          "mcp-server/hatch_build.py",
+          "mcp-server/pyproject.toml"
+        ],
+        "entrypoints": [
+          "server.main",
+          "webfetch",
+          "websearch",
+          "CustomBuildHook.initialize"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py",
+          "title": "mcp-server/server.py"
+        },
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/hatch_build.py",
+          "title": "mcp-server/hatch_build.py"
+        },
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/pyproject.toml",
+          "title": "mcp-server/pyproject.toml"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Python/FastMCP; Hatch; Bun",
+      "description": {
+        "txt": "Exposes annotated webfetch/websearch MCP tools and a startup health check; invokes a locked external shim/plugin bundle per call with a 30-second Python subprocess timeout. Hatch builds plugin and shim bundles from frozen production dependencies and includes them in the wheel."
+      },
+      "title": "FastMCP adapter and bundled runtime packaging",
+      "kind": "application",
+      "id": "project.mcp"
+    },
+    "project.engineering": {
+      "metadata": {
+        "sourcePaths": [
+          "package.json",
+          "mcp-server/package.json",
+          "scripts/verify-youtube-live.ts"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/package.json",
+          "title": "package.json"
+        },
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/package.json",
+          "title": "mcp-server/package.json"
+        },
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/scripts/verify-youtube-live.ts",
+          "title": "scripts/verify-youtube-live.ts"
+        }
+      ],
+      "tags": [
+        "test",
+        "build"
+      ],
+      "technology": "Bun; pytest; CI",
+      "description": {
+        "txt": "Provides OpenCode plugin/MCP/debug configurations, Bun/Python tests and live verification scripts, TypeScript/package metadata, publishing workflows and Spec Kit development scripts."
+      },
+      "title": "Configuration, test and distribution tooling",
+      "kind": "subsystem",
+      "id": "project.engineering"
+    },
+    "project.fetching.dispatch": {
+      "metadata": {
+        "sourcePaths": "src/index.ts",
+        "entrypoints": [
+          "webfetch execute",
+          "findWebFetchHandler"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "URL; domain predicate table",
+      "description": {
+        "txt": "Rejects invalid/non-HTTP(S) URLs, asks host permission, chooses Wikipedia/YouTube/Reddit/GitHub adapters or arXiv library handling, and falls back to generic curl/w3m text extraction or direct PDF download."
+      },
+      "title": "Protocol validation and route dispatch",
+      "kind": "subsystem",
+      "id": "project.fetching.dispatch"
+    },
+    "project.fetching.cache": {
+      "metadata": {
+        "sourcePaths": "src/index.ts",
+        "entrypoints": [
+          "readWebFetchCache",
+          "writeWebFetchCache",
+          "formatWebFetchOutput"
+        ],
+        "state": "Configured cache directory with TTL JSON records; /tmp full text reports and downloaded PDFs are separate returned artifacts.",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {
+        "shape": "cylinder"
+      },
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "SHA-256; Bun.file/write; js-tiktoken",
+      "description": {
+        "txt": "Stores URL-hashed JSON results when explicitly enabled, validates payloads/TTL and honors refresh. Excludes binary and arXiv-library results from generic caching. Counts report tokens, returns full content inline under the limit and writes the full report to /tmp otherwise."
+      },
+      "title": "Fetch-result cache and output artifacts",
+      "kind": "datastore",
+      "id": "project.fetching.cache"
+    },
+    "project.fetching.commands": {
+      "metadata": {
+        "sourcePaths": "src/index.ts",
+        "entrypoints": [
+          "runCommand",
+          "fetchHttpMetadata",
+          "fetchWebContentWithW3M",
+          "downloadPdfToTemp"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Bun.spawn; curl; w3m",
+      "description": {
+        "txt": "Spawns commands with captured streams and a kill timeout. Uses shell-based curl HEAD/body requests and w3m text conversion, detects PDF content type, and downloads PDF responses to a temporary directory."
+      },
+      "title": "Command execution and generic web/PDF adapter",
+      "kind": "subsystem",
+      "id": "project.fetching.commands"
+    },
+    "project.domains.github": {
+      "metadata": {
+        "sourcePaths": "src/webfetch-handlers/domains/github.ts",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/github.ts",
+          "title": "src/webfetch-handlers/domains/github.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "gh command plans",
+      "description": {
+        "txt": "Parses repository URLs and builds gh argv for repository, file, commit, release, issue and pull-request views/lists, returning the command stdout and normalized source URL."
+      },
+      "title": "GitHub CLI adapter",
+      "kind": "subsystem",
+      "id": "project.domains.github"
+    },
+    "project.domains.reddit": {
+      "metadata": {
+        "sourcePaths": "src/webfetch-handlers/domains/reddit.ts",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/reddit.ts",
+          "title": "src/webfetch-handlers/domains/reddit.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "Arctic Shift HTTP JSON; Zod",
+      "description": {
+        "txt": "Extracts post identifiers, fetches Arctic Shift post and nested-comment payloads concurrently, validates schemas/post identity, renders the nested tree and raises a dedicated error when returned comments are fewer than the reported count."
+      },
+      "title": "Reddit archive-tree adapter",
+      "kind": "subsystem",
+      "id": "project.domains.reddit"
+    },
+    "project.domains.wikipedia": {
+      "metadata": {
+        "sourcePaths": [
+          "src/webfetch-handlers/domains/wikipedia.ts",
+          "src/index.ts"
+        ],
+        "state": "Temporary HTML directory removed in finally.",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/wikipedia.ts",
+          "title": "src/webfetch-handlers/domains/wikipedia.ts"
+        },
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "MediaWiki HTTP; uvx; temporary HTML",
+      "description": {
+        "txt": "Resolves wiki/index.php titles, requests the MediaWiki parse API and forwards article HTML/title/URL through a uvx Python conversion command. The converter path is computed in index.ts; no implementation at that computed src/scripts path is tracked in this revision."
+      },
+      "title": "Wikipedia parse and conversion adapter",
+      "kind": "subsystem",
+      "id": "project.domains.wikipedia"
+    },
+    "project.domains.youtube": {
+      "metadata": {
+        "sourcePaths": "src/webfetch-handlers/domains/youtube.ts",
+        "state": "Temporary subtitle/audio/transcript directory removed on completion.",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/youtube.ts",
+          "title": "src/webfetch-handlers/domains/youtube.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "yt-dlp; uvx; Whisper; Bun/Node JS runtimes",
+      "description": {
+        "txt": "Normalizes video links, runs yt-dlp with optional cookie-file settings to discover/download English subtitles, strips VTT timing/markup, then attempts audio download and Whisper transcription when captions are unavailable."
+      },
+      "title": "YouTube transcript adapter",
+      "kind": "subsystem",
+      "id": "project.domains.youtube"
+    },
+    "project.domains.arxiv": {
+      "metadata": {
+        "sourcePaths": "src/webfetch-handlers/domains/arxiv.ts",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts",
+          "title": "src/webfetch-handlers/domains/arxiv.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "HTTP; XML; local filesystem",
+      "description": {
+        "txt": "Normalizes supported arXiv IDs/URLs and coordinates a persistent per-paper library rather than the generic response cache."
+      },
+      "title": "arXiv local-library workflow",
+      "kind": "library",
+      "id": "project.domains.arxiv"
+    },
+    "project.domains.arxiv.records": {
+      "metadata": {
+        "sourcePaths": "src/webfetch-handlers/domains/arxiv.ts",
+        "entrypoints": [
+          "fetchArxivLibraryContent",
+          "ensureArxivArtifacts",
+          "buildMetadataYaml",
+          "buildBibtex"
+        ],
+        "state": "WEBFETCH_ARXIV_LIBRARY_DIR or default user cache; per-paper PDF, archive, extracted source, summary, metadata, BibTeX and optional converted files.",
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {
+        "shape": "cylinder"
+      },
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts",
+          "title": "src/webfetch-handlers/domains/arxiv.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "arXiv API; files",
+      "description": {
+        "txt": "Fetches API metadata, PDF and source payloads; emits YAML metadata, BibTeX and a summary; reuses a complete cache entry with last-access timestamp updates or removes/rebuilds the paper directory on refresh."
+      },
+      "title": "Metadata and persistent paper artifacts",
+      "kind": "datastore",
+      "id": "project.domains.arxiv.records"
+    },
+    "project.domains.arxiv.conversion": {
+      "metadata": {
+        "sourcePaths": "src/webfetch-handlers/domains/arxiv.ts",
+        "entrypoints": [
+          "maybeExtractSourceArchive",
+          "findMainTexFile",
+          "maybeConvertTex"
+        ],
+        "ownership": "Repository-maintained implementation in inspected tree"
+      },
+      "style": {},
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts",
+          "title": "src/webfetch-handlers/domains/arxiv.ts"
+        }
+      ],
+      "tags": [
+        "owned"
+      ],
+      "technology": "tar; Pandoc",
+      "description": {
+        "txt": "Lists tar entries, rejects absolute/traversing names, extracts validated archives or writes non-tar payload as TeX, searches for a main TeX file and attempts Pandoc Markdown/HTML conversion."
+      },
+      "title": "Source archive extraction and TeX conversion",
+      "kind": "subsystem",
+      "id": "project.domains.arxiv.conversion"
+    }
+  },
+  "relations": {
+    "vla1k3": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/package.json",
+          "title": "package.json:module"
+        }
+      ],
+      "metadata": {
+        "evidence": [
+          "package.json:module",
+          "src/index.ts:ImprovedWebSearchPlugin"
+        ]
+      },
+      "technology": "Plugin API",
+      "source": {
+        "model": "opencode"
+      },
+      "target": {
+        "model": "project.plugin"
+      },
+      "id": "vla1k3",
+      "title": "Loads exported plugin and tool handlers"
+    },
+    "12m14em": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts:websearchTool.execute"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/index.ts:websearchTool.execute"
+      },
+      "technology": "tool callback",
+      "source": {
+        "model": "project.plugin"
+      },
+      "target": {
+        "model": "project.search"
+      },
+      "id": "12m14em",
+      "title": "Invokes websearch execution"
+    },
+    "6yec99": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts:return tool map"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/index.ts:return tool map"
+      },
+      "technology": "tool callback",
+      "source": {
+        "model": "project.plugin"
+      },
+      "target": {
+        "model": "project.fetching.dispatch"
+      },
+      "id": "6yec99",
+      "title": "Invokes webfetch execution"
+    },
+    "tuu6gf": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts:websearchTool.execute"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/index.ts:websearchTool.execute"
+      },
+      "technology": "fetch GET",
+      "source": {
+        "model": "project.search"
+      },
+      "target": {
+        "model": "searx"
+      },
+      "id": "tuu6gf",
+      "title": "Requests paginated search windows"
+    },
+    "v9ut7n": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts:webfetch execute"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/index.ts:webfetch execute"
+      },
+      "technology": "readWebFetchCache/writeWebFetchCache/formatWebFetchOutput",
+      "source": {
+        "model": "project.fetching.dispatch"
+      },
+      "target": {
+        "model": "project.fetching.cache"
+      },
+      "id": "v9ut7n",
+      "title": "Reads/writes reusable results and formats output"
+    },
+    "acsu62": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts:webfetch default branch"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/index.ts:webfetch default branch"
+      },
+      "technology": "fetchHttpMetadata/downloadPdfToTemp/fetchWebContentWithW3M",
+      "source": {
+        "model": "project.fetching.dispatch"
+      },
+      "target": {
+        "model": "project.fetching.commands"
+      },
+      "id": "acsu62",
+      "title": "Runs generic HTTP/PDF retrieval"
+    },
+    "565m3r": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts:webFetchDomainHandlers"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/index.ts:webFetchDomainHandlers"
+      },
+      "technology": "fetchGitHubContent",
+      "source": {
+        "model": "project.fetching.dispatch"
+      },
+      "target": {
+        "model": "project.domains.github"
+      },
+      "id": "565m3r",
+      "title": "Selects GitHub URL command plan"
+    },
+    "1r1qy95": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts:webFetchDomainHandlers"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/index.ts:webFetchDomainHandlers"
+      },
+      "technology": "fetchRedditPostMarkdown",
+      "source": {
+        "model": "project.fetching.dispatch"
+      },
+      "target": {
+        "model": "project.domains.reddit"
+      },
+      "id": "1r1qy95",
+      "title": "Selects Reddit permalink extraction"
+    },
+    "irm0qp": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts:webFetchDomainHandlers"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/index.ts:webFetchDomainHandlers"
+      },
+      "technology": "fetchWikipediaMarkdown",
+      "source": {
+        "model": "project.fetching.dispatch"
+      },
+      "target": {
+        "model": "project.domains.wikipedia"
+      },
+      "id": "irm0qp",
+      "title": "Selects MediaWiki conversion"
+    },
+    "1p11cio": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts:webFetchDomainHandlers"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/index.ts:webFetchDomainHandlers"
+      },
+      "technology": "fetchYoutubeTranscriptMarkdown",
+      "source": {
+        "model": "project.fetching.dispatch"
+      },
+      "target": {
+        "model": "project.domains.youtube"
+      },
+      "id": "1p11cio",
+      "title": "Selects subtitle/audio transcript flow"
+    },
+    "1xpvrhe": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts:webfetch useArxivLibrary"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/index.ts:webfetch useArxivLibrary"
+      },
+      "technology": "fetchArxivLibraryContent",
+      "source": {
+        "model": "project.fetching.dispatch"
+      },
+      "target": {
+        "model": "project.domains.arxiv.records"
+      },
+      "id": "1xpvrhe",
+      "title": "Builds or reuses local paper artifacts"
+    },
+    "16h2ehq": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts",
+          "title": "src/webfetch-handlers/domains/arxiv.ts:ensureArxivArtifacts"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/webfetch-handlers/domains/arxiv.ts:ensureArxivArtifacts"
+      },
+      "technology": "maybeExtractSourceArchive/maybeConvertTex",
+      "source": {
+        "model": "project.domains.arxiv.records"
+      },
+      "target": {
+        "model": "project.domains.arxiv.conversion"
+      },
+      "id": "16h2ehq",
+      "title": "Extracts source and converts main TeX file"
+    },
+    "1t6a8j1": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts",
+          "title": "src/webfetch-handlers/domains/arxiv.ts:ensureArxivArtifacts"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/webfetch-handlers/domains/arxiv.ts:ensureArxivArtifacts"
+      },
+      "technology": "fetch",
+      "source": {
+        "model": "project.domains.arxiv.records"
+      },
+      "target": {
+        "model": "content_services"
+      },
+      "id": "1t6a8j1",
+      "title": "Fetches API metadata, PDF and source"
+    },
+    "pf13c2": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/reddit.ts",
+          "title": "src/webfetch-handlers/domains/reddit.ts:fetchRedditPostMarkdown"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/webfetch-handlers/domains/reddit.ts:fetchRedditPostMarkdown"
+      },
+      "technology": "Arctic Shift requests",
+      "source": {
+        "model": "project.domains.reddit"
+      },
+      "target": {
+        "model": "content_services"
+      },
+      "id": "pf13c2",
+      "title": "Fetches post and comment tree"
+    },
+    "tmubaf": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/wikipedia.ts",
+          "title": "src/webfetch-handlers/domains/wikipedia.ts:fetchWikipediaMarkdown"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/webfetch-handlers/domains/wikipedia.ts:fetchWikipediaMarkdown"
+      },
+      "technology": "MediaWiki API",
+      "source": {
+        "model": "project.domains.wikipedia"
+      },
+      "target": {
+        "model": "content_services"
+      },
+      "id": "tmubaf",
+      "title": "Fetches parsed article HTML"
+    },
+    "mzb6ul": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/youtube.ts",
+          "title": "src/webfetch-handlers/domains/youtube.ts:fetchYoutubeTranscriptMarkdown"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/webfetch-handlers/domains/youtube.ts:fetchYoutubeTranscriptMarkdown"
+      },
+      "technology": "runCommand",
+      "source": {
+        "model": "project.domains.youtube"
+      },
+      "target": {
+        "model": "converters"
+      },
+      "id": "mzb6ul",
+      "title": "Downloads captions or transcribes audio"
+    },
+    "owuoe": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/github.ts",
+          "title": "src/webfetch-handlers/domains/github.ts:fetchGitHubContent"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/webfetch-handlers/domains/github.ts:fetchGitHubContent"
+      },
+      "technology": "runCommand",
+      "source": {
+        "model": "project.domains.github"
+      },
+      "target": {
+        "model": "converters"
+      },
+      "id": "owuoe",
+      "title": "Executes gh command plan"
+    },
+    "9hn8tt": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+          "title": "src/index.ts:runCommand"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/index.ts:runCommand"
+      },
+      "technology": "Bun.spawn",
+      "source": {
+        "model": "project.fetching.commands"
+      },
+      "target": {
+        "model": "converters"
+      },
+      "id": "9hn8tt",
+      "title": "Executes local commands with timeout"
+    },
+    "1b539sf": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts",
+          "title": "src/webfetch-handlers/domains/arxiv.ts:maybeExtractSourceArchive and maybeConvertTex"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/webfetch-handlers/domains/arxiv.ts:maybeExtractSourceArchive and maybeConvertTex"
+      },
+      "technology": "tar/Pandoc",
+      "source": {
+        "model": "project.domains.arxiv.conversion"
+      },
+      "target": {
+        "model": "converters"
+      },
+      "id": "1b539sf",
+      "title": "Runs archive and TeX utilities"
+    },
+    "wmr3m1": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/wikipedia.ts",
+          "title": "src/webfetch-handlers/domains/wikipedia.ts:convertWikipediaHtmlToMarkdown"
+        }
+      ],
+      "metadata": {
+        "evidence": "src/webfetch-handlers/domains/wikipedia.ts:convertWikipediaHtmlToMarkdown"
+      },
+      "technology": "uvx",
+      "source": {
+        "model": "project.domains.wikipedia"
+      },
+      "target": {
+        "model": "converters"
+      },
+      "id": "wmr3m1",
+      "title": "Invokes referenced Python HTML converter"
+    },
+    "8h3fls": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py",
+          "title": "mcp-server/server.py:_run_tool"
+        }
+      ],
+      "metadata": {
+        "evidence": [
+          "mcp-server/server.py:_run_tool",
+          "mcp-server/hatch_build.py:initialize"
+        ]
+      },
+      "technology": "subprocess.run",
+      "source": {
+        "model": "project.mcp"
+      },
+      "target": {
+        "model": "shim"
+      },
+      "id": "8h3fls",
+      "title": "Invokes locked bundled adapter"
+    },
+    "f2d7qu": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py",
+          "title": "mcp-server/server.py:PLUGIN_ENTRY"
+        }
+      ],
+      "metadata": {
+        "evidence": [
+          "mcp-server/server.py:PLUGIN_ENTRY",
+          "mcp-server/hatch_build.py:initialize"
+        ]
+      },
+      "technology": "bundled JS entrypoint",
+      "source": {
+        "model": "shim"
+      },
+      "target": {
+        "model": "project.plugin"
+      },
+      "id": "f2d7qu",
+      "title": "Loads packaged plugin entry module"
+    },
+    "1idaung": {
+      "links": [
+        {
+          "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py",
+          "title": "mcp-server/server.py:main"
+        }
+      ],
+      "metadata": {
+        "evidence": "mcp-server/server.py:main"
+      },
+      "technology": "urllib request",
+      "source": {
+        "model": "project.mcp"
+      },
+      "target": {
+        "model": "searx"
+      },
+      "id": "1idaung",
+      "title": "Checks instance reachability before startup"
+    }
+  },
+  "globals": {
+    "predicates": {},
+    "dynamicPredicates": {},
+    "styles": {}
+  },
+  "views": {
+    "index": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Repository and external boundaries",
+      "id": "index",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "ds210m",
+          "parent": null,
+          "source": "opencode",
+          "target": "project",
+          "label": "Loads exported plugin and tool handlers",
+          "relations": [
+            "vla1k3"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "Plugin API"
+        },
+        {
+          "id": "1ubltj6",
+          "parent": null,
+          "source": "project",
+          "target": "searx",
+          "label": "[...]",
+          "relations": [
+            "tuu6gf",
+            "1idaung"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1vohg4n",
+          "parent": null,
+          "source": "project",
+          "target": "content_services",
+          "label": "[...]",
+          "relations": [
+            "1t6a8j1",
+            "pf13c2",
+            "tmubaf"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "1elu3n0",
+          "parent": null,
+          "source": "project",
+          "target": "converters",
+          "label": "[...]",
+          "relations": [
+            "mzb6ul",
+            "owuoe",
+            "9hn8tt",
+            "1b539sf",
+            "wmr3m1"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        },
+        {
+          "id": "6bbqxs",
+          "parent": null,
+          "source": "project",
+          "target": "shim",
+          "label": "Invokes locked bundled adapter",
+          "relations": [
+            "8h3fls"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "subprocess.run"
+        },
+        {
+          "id": "1t1d8u8",
+          "parent": null,
+          "source": "shim",
+          "target": "project",
+          "label": "Loads packaged plugin entry module",
+          "relations": [
+            "f2d7qu"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "bundled JS entrypoint"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "opencode",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "ds210m"
+          ],
+          "title": "OpenCode host",
+          "modelRef": "opencode",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Loads the plugin and supplies permission requests, cancellation, metadata and logging context."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Plugin API",
+          "kind": "externalService"
+        },
+        {
+          "id": "project",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "ds210m",
+            "1t1d8u8"
+          ],
+          "outEdges": [
+            "1ubltj6",
+            "1vohg4n",
+            "1elu3n0",
+            "6bbqxs"
+          ],
+          "title": "Improved web tools",
+          "modelRef": "project",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Provides OpenCode websearch/webfetch tools backed by SearxNG, URL-specific extraction adapters and local command-line converters, plus a separately packaged FastMCP wrapper that invokes the same bundled plugin through Bun. Fetched content is returned inline or retained in local artifacts when too large."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "package.json",
+              "src/index.ts",
+              "mcp-server/server.py"
+            ],
+            "ownership": "Repository-owned plugin, domain adapters and Python packaging bridge. OpenCode, FastMCP, the pinned opencode-plugin-mcp-shim, search/content services and command-line converters remain external dependencies. The tree contains no vendored application fork.",
+            "sourceRevision": "7d424949bfeb0d75cc67b662e98742df0dfcfa4c"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/package.json",
+              "title": "package.json"
+            },
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+              "title": "src/index.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py",
+              "title": "mcp-server/server.py"
+            }
+          ],
+          "technology": "Bun/TypeScript; OpenCode plugin; Python/FastMCP",
+          "kind": "repository",
+          "navigateTo": "subsystems"
+        },
+        {
+          "id": "searx",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1ubltj6"
+          ],
+          "outEdges": [],
+          "title": "Configured SearxNG instance",
+          "modelRef": "searx",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Executes search queries and returns JSON results, answers, suggestions and engine status."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "HTTP GET /search JSON",
+          "kind": "externalService"
+        },
+        {
+          "id": "content_services",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1vohg4n"
+          ],
+          "outEdges": [],
+          "title": "Content and metadata services",
+          "modelRef": "content_services",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Serves ordinary web/PDF URLs, arXiv API/assets, MediaWiki parse data, Arctic Shift post/comment trees, YouTube media and GitHub content."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "HTTPS and tool-specific protocols",
+          "kind": "externalService"
+        },
+        {
+          "id": "converters",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1elu3n0"
+          ],
+          "outEdges": [],
+          "title": "Local retrieval and conversion tools",
+          "modelRef": "converters",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "curl, w3m, gh, tar, Pandoc, uvx/yt-dlp/Whisper and the referenced Wikipedia conversion script perform retrieval or document/media conversion with caller process authority."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Child process argv; some shell pipelines",
+          "kind": "externalProcess"
+        },
+        {
+          "id": "shim",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "6bbqxs"
+          ],
+          "outEdges": [
+            "1t1d8u8"
+          ],
+          "title": "Shared OpenCode-to-MCP shim",
+          "modelRef": "shim",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "The pinned external @dzackgarza/opencode-plugin-mcp-shim supplies tool invocation context and loads the bundled plugin in Bun."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Bun process; JSON argv/stdout",
+          "kind": "externalProcess"
+        }
+      ],
+      "hash": "O0Hj1hFRu5dT0s_Ro4vrcmW6zZ9y0f31lYyrTAv5gKk"
+    },
+    "subsystems": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Major subsystems",
+      "id": "subsystems",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "1fh37n1",
+          "parent": null,
+          "source": "project.plugin",
+          "target": "project.search",
+          "label": "Invokes websearch execution",
+          "relations": [
+            "12m14em"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "tool callback"
+        },
+        {
+          "id": "720z4v",
+          "parent": null,
+          "source": "project.plugin",
+          "target": "project.fetching",
+          "label": "Invokes webfetch execution",
+          "relations": [
+            "6yec99"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "tool callback"
+        },
+        {
+          "id": "1vu1sw5",
+          "parent": null,
+          "source": "project.fetching",
+          "target": "project.domains",
+          "label": "[...]",
+          "relations": [
+            "565m3r",
+            "1r1qy95",
+            "irm0qp",
+            "1p11cio",
+            "1xpvrhe"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.plugin",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "1fh37n1",
+            "720z4v"
+          ],
+          "title": "OpenCode plugin surface",
+          "modelRef": "project.plugin",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Constructs tool schemas, normal/debug identifiers, OpenCode permission/metadata integration and logging around the search/fetch workflows."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/index.ts",
+            "entrypoints": "ImprovedWebSearchPlugin",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+              "title": "src/index.ts"
+            }
+          ],
+          "technology": "OpenCode plugin API; Zod",
+          "kind": "application"
+        },
+        {
+          "id": "project.search",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1fh37n1"
+          ],
+          "outEdges": [],
+          "title": "SearxNG query and result pipeline",
+          "modelRef": "project.search",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Validates query/category/offset/limit, adds site restrictions and category bangs, maps recency to time ranges, requests result pages until the requested window is filled, validates response JSON and formats results/answers/suggestions/engine failures."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/index.ts",
+            "entrypoints": [
+              "websearchTool.execute",
+              "buildQueryUrl",
+              "formatResults"
+            ],
+            "state": "Transient collected result pages; cancellation combines host abort and timeout.",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+              "title": "src/index.ts"
+            }
+          ],
+          "technology": "fetch; AbortSignal; Zod",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.fetching",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "720z4v"
+          ],
+          "outEdges": [
+            "1vu1sw5"
+          ],
+          "title": "URL fetching pipeline",
+          "modelRef": "project.fetching",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Selects a specialized domain adapter or a generic HTTP/PDF path, passes results through optional cache and final output formatting, and preserves explicit source/route metadata."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/index.ts",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+              "title": "src/index.ts"
+            }
+          ],
+          "technology": "TypeScript; HTTP; child processes",
+          "kind": "library",
+          "navigateTo": "retrieval"
+        },
+        {
+          "id": "project.domains",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1vu1sw5"
+          ],
+          "outEdges": [],
+          "title": "Domain-specific extraction adapters",
+          "modelRef": "project.domains",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Owns URL normalization and service-specific source interpretation rather than treating every page as generic HTML."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/webfetch-handlers/domains/github.ts",
+              "src/webfetch-handlers/domains/arxiv.ts"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/github.ts",
+              "title": "src/webfetch-handlers/domains/github.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts",
+              "title": "src/webfetch-handlers/domains/arxiv.ts"
+            }
+          ],
+          "technology": "TypeScript",
+          "kind": "library"
+        },
+        {
+          "id": "project.mcp",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [],
+          "title": "FastMCP adapter and bundled runtime packaging",
+          "modelRef": "project.mcp",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Exposes annotated webfetch/websearch MCP tools and a startup health check; invokes a locked external shim/plugin bundle per call with a 30-second Python subprocess timeout. Hatch builds plugin and shim bundles from frozen production dependencies and includes them in the wheel."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "mcp-server/server.py",
+              "mcp-server/hatch_build.py",
+              "mcp-server/pyproject.toml"
+            ],
+            "entrypoints": [
+              "server.main",
+              "webfetch",
+              "websearch",
+              "CustomBuildHook.initialize"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py",
+              "title": "mcp-server/server.py"
+            },
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/hatch_build.py",
+              "title": "mcp-server/hatch_build.py"
+            },
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/pyproject.toml",
+              "title": "mcp-server/pyproject.toml"
+            }
+          ],
+          "technology": "Python/FastMCP; Hatch; Bun",
+          "kind": "application"
+        },
+        {
+          "id": "project.engineering",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [],
+          "title": "Configuration, test and distribution tooling",
+          "modelRef": "project.engineering",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Provides OpenCode plugin/MCP/debug configurations, Bun/Python tests and live verification scripts, TypeScript/package metadata, publishing workflows and Spec Kit development scripts."
+          },
+          "tags": [
+            "test",
+            "build"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "package.json",
+              "mcp-server/package.json",
+              "scripts/verify-youtube-live.ts"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/package.json",
+              "title": "package.json"
+            },
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/package.json",
+              "title": "mcp-server/package.json"
+            },
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/scripts/verify-youtube-live.ts",
+              "title": "scripts/verify-youtube-live.ts"
+            }
+          ],
+          "technology": "Bun; pytest; CI",
+          "kind": "subsystem"
+        }
+      ],
+      "hash": "xCosXCDs2YtoO842eqscUFsB7kTISZftmxR9bxmE9sY"
+    },
+    "retrieval": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project.fetching",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Fetch routing, caching and conversion",
+      "id": "retrieval",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "1ws5otd",
+          "parent": null,
+          "source": "project.plugin",
+          "target": "project.fetching.dispatch",
+          "label": "Invokes webfetch execution",
+          "relations": [
+            "6yec99"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "tool callback"
+        },
+        {
+          "id": "169skqe",
+          "parent": null,
+          "source": "project.fetching.dispatch",
+          "target": "project.fetching.cache",
+          "label": "Reads/writes reusable results and formats output",
+          "relations": [
+            "v9ut7n"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "readWebFetchCache/writeWebFetchCache/formatWebFetchOutput"
+        },
+        {
+          "id": "cyo21a",
+          "parent": null,
+          "source": "project.fetching.dispatch",
+          "target": "project.fetching.commands",
+          "label": "Runs generic HTTP/PDF retrieval",
+          "relations": [
+            "acsu62"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "fetchHttpMetadata/downloadPdfToTemp/fetchWebContentWithW3M"
+        },
+        {
+          "id": "1mi13lc",
+          "parent": null,
+          "source": "project.fetching.dispatch",
+          "target": "project.domains.github",
+          "label": "Selects GitHub URL command plan",
+          "relations": [
+            "565m3r"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "fetchGitHubContent"
+        },
+        {
+          "id": "1ds7ti7",
+          "parent": null,
+          "source": "project.fetching.dispatch",
+          "target": "project.domains.reddit",
+          "label": "Selects Reddit permalink extraction",
+          "relations": [
+            "1r1qy95"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "fetchRedditPostMarkdown"
+        },
+        {
+          "id": "d1rfow",
+          "parent": null,
+          "source": "project.fetching.dispatch",
+          "target": "project.domains.wikipedia",
+          "label": "Selects MediaWiki conversion",
+          "relations": [
+            "irm0qp"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "fetchWikipediaMarkdown"
+        },
+        {
+          "id": "16u95c",
+          "parent": null,
+          "source": "project.fetching.dispatch",
+          "target": "project.domains.youtube",
+          "label": "Selects subtitle/audio transcript flow",
+          "relations": [
+            "1p11cio"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "fetchYoutubeTranscriptMarkdown"
+        },
+        {
+          "id": "1lnxw1w",
+          "parent": null,
+          "source": "project.fetching.commands",
+          "target": "converters",
+          "label": "Executes local commands with timeout",
+          "relations": [
+            "9hn8tt"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "Bun.spawn"
+        },
+        {
+          "id": "1n7zh5m",
+          "parent": null,
+          "source": "project.domains.github",
+          "target": "converters",
+          "label": "Executes gh command plan",
+          "relations": [
+            "owuoe"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "runCommand"
+        },
+        {
+          "id": "1s1xid6",
+          "parent": null,
+          "source": "project.domains.wikipedia",
+          "target": "converters",
+          "label": "Invokes referenced Python HTML converter",
+          "relations": [
+            "wmr3m1"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "uvx"
+        },
+        {
+          "id": "8n7x3u",
+          "parent": null,
+          "source": "project.domains.youtube",
+          "target": "converters",
+          "label": "Downloads captions or transcribes audio",
+          "relations": [
+            "mzb6ul"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "runCommand"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.plugin",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "1ws5otd"
+          ],
+          "title": "OpenCode plugin surface",
+          "modelRef": "project.plugin",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Constructs tool schemas, normal/debug identifiers, OpenCode permission/metadata integration and logging around the search/fetch workflows."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/index.ts",
+            "entrypoints": "ImprovedWebSearchPlugin",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+              "title": "src/index.ts"
+            }
+          ],
+          "technology": "OpenCode plugin API; Zod",
+          "kind": "application"
+        },
+        {
+          "id": "project.fetching.dispatch",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1ws5otd"
+          ],
+          "outEdges": [
+            "169skqe",
+            "cyo21a",
+            "1mi13lc",
+            "1ds7ti7",
+            "d1rfow",
+            "16u95c"
+          ],
+          "title": "Protocol validation and route dispatch",
+          "modelRef": "project.fetching.dispatch",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Rejects invalid/non-HTTP(S) URLs, asks host permission, chooses Wikipedia/YouTube/Reddit/GitHub adapters or arXiv library handling, and falls back to generic curl/w3m text extraction or direct PDF download."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/index.ts",
+            "entrypoints": [
+              "webfetch execute",
+              "findWebFetchHandler"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+              "title": "src/index.ts"
+            }
+          ],
+          "technology": "URL; domain predicate table",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.fetching.cache",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "169skqe"
+          ],
+          "outEdges": [],
+          "title": "Fetch-result cache and output artifacts",
+          "modelRef": "project.fetching.cache",
+          "shape": "cylinder",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Stores URL-hashed JSON results when explicitly enabled, validates payloads/TTL and honors refresh. Excludes binary and arXiv-library results from generic caching. Counts report tokens, returns full content inline under the limit and writes the full report to /tmp otherwise."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/index.ts",
+            "entrypoints": [
+              "readWebFetchCache",
+              "writeWebFetchCache",
+              "formatWebFetchOutput"
+            ],
+            "state": "Configured cache directory with TTL JSON records; /tmp full text reports and downloaded PDFs are separate returned artifacts.",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+              "title": "src/index.ts"
+            }
+          ],
+          "technology": "SHA-256; Bun.file/write; js-tiktoken",
+          "kind": "datastore"
+        },
+        {
+          "id": "project.fetching.commands",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "cyo21a"
+          ],
+          "outEdges": [
+            "1lnxw1w"
+          ],
+          "title": "Command execution and generic web/PDF adapter",
+          "modelRef": "project.fetching.commands",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Spawns commands with captured streams and a kill timeout. Uses shell-based curl HEAD/body requests and w3m text conversion, detects PDF content type, and downloads PDF responses to a temporary directory."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/index.ts",
+            "entrypoints": [
+              "runCommand",
+              "fetchHttpMetadata",
+              "fetchWebContentWithW3M",
+              "downloadPdfToTemp"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+              "title": "src/index.ts"
+            }
+          ],
+          "technology": "Bun.spawn; curl; w3m",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.domains.github",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1mi13lc"
+          ],
+          "outEdges": [
+            "1n7zh5m"
+          ],
+          "title": "GitHub CLI adapter",
+          "modelRef": "project.domains.github",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Parses repository URLs and builds gh argv for repository, file, commit, release, issue and pull-request views/lists, returning the command stdout and normalized source URL."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/webfetch-handlers/domains/github.ts",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/github.ts",
+              "title": "src/webfetch-handlers/domains/github.ts"
+            }
+          ],
+          "technology": "gh command plans",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.domains.reddit",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1ds7ti7"
+          ],
+          "outEdges": [],
+          "title": "Reddit archive-tree adapter",
+          "modelRef": "project.domains.reddit",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Extracts post identifiers, fetches Arctic Shift post and nested-comment payloads concurrently, validates schemas/post identity, renders the nested tree and raises a dedicated error when returned comments are fewer than the reported count."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/webfetch-handlers/domains/reddit.ts",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/reddit.ts",
+              "title": "src/webfetch-handlers/domains/reddit.ts"
+            }
+          ],
+          "technology": "Arctic Shift HTTP JSON; Zod",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.domains.wikipedia",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "d1rfow"
+          ],
+          "outEdges": [
+            "1s1xid6"
+          ],
+          "title": "Wikipedia parse and conversion adapter",
+          "modelRef": "project.domains.wikipedia",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Resolves wiki/index.php titles, requests the MediaWiki parse API and forwards article HTML/title/URL through a uvx Python conversion command. The converter path is computed in index.ts; no implementation at that computed src/scripts path is tracked in this revision."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "src/webfetch-handlers/domains/wikipedia.ts",
+              "src/index.ts"
+            ],
+            "state": "Temporary HTML directory removed in finally.",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/wikipedia.ts",
+              "title": "src/webfetch-handlers/domains/wikipedia.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+              "title": "src/index.ts"
+            }
+          ],
+          "technology": "MediaWiki HTTP; uvx; temporary HTML",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.domains.youtube",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "16u95c"
+          ],
+          "outEdges": [
+            "8n7x3u"
+          ],
+          "title": "YouTube transcript adapter",
+          "modelRef": "project.domains.youtube",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Normalizes video links, runs yt-dlp with optional cookie-file settings to discover/download English subtitles, strips VTT timing/markup, then attempts audio download and Whisper transcription when captions are unavailable."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/webfetch-handlers/domains/youtube.ts",
+            "state": "Temporary subtitle/audio/transcript directory removed on completion.",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/youtube.ts",
+              "title": "src/webfetch-handlers/domains/youtube.ts"
+            }
+          ],
+          "technology": "yt-dlp; uvx; Whisper; Bun/Node JS runtimes",
+          "kind": "subsystem"
+        },
+        {
+          "id": "converters",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1lnxw1w",
+            "1n7zh5m",
+            "1s1xid6",
+            "8n7x3u"
+          ],
+          "outEdges": [],
+          "title": "Local retrieval and conversion tools",
+          "modelRef": "converters",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "curl, w3m, gh, tar, Pandoc, uvx/yt-dlp/Whisper and the referenced Wikipedia conversion script perform retrieval or document/media conversion with caller process authority."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Child process argv; some shell pipelines",
+          "kind": "externalProcess"
+        }
+      ],
+      "hash": "WmkJil8GT14jx9qNnZHpqb4ngZIGNFuxcMYEjvWJWZA"
+    },
+    "arxivflow": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "viewOf": "project.domains.arxiv",
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "Persistent paper acquisition and conversion",
+      "id": "arxivflow",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "1l99r0x",
+          "parent": null,
+          "source": "project.fetching.dispatch",
+          "target": "project.domains.arxiv.records",
+          "label": "Builds or reuses local paper artifacts",
+          "relations": [
+            "1xpvrhe"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "fetchArxivLibraryContent"
+        },
+        {
+          "id": "3nqep8",
+          "parent": null,
+          "source": "project.domains.arxiv.records",
+          "target": "project.domains.arxiv.conversion",
+          "label": "Extracts source and converts main TeX file",
+          "relations": [
+            "16h2ehq"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "maybeExtractSourceArchive/maybeConvertTex"
+        },
+        {
+          "id": "nyucxc",
+          "parent": null,
+          "source": "project.domains.arxiv.records",
+          "target": "content_services",
+          "label": "Fetches API metadata, PDF and source",
+          "relations": [
+            "1t6a8j1"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "fetch"
+        },
+        {
+          "id": "1u8yfq5",
+          "parent": null,
+          "source": "project.domains.arxiv.conversion",
+          "target": "converters",
+          "label": "Runs archive and TeX utilities",
+          "relations": [
+            "1b539sf"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "tar/Pandoc"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "project.fetching.dispatch",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "1l99r0x"
+          ],
+          "title": "Protocol validation and route dispatch",
+          "modelRef": "project.fetching.dispatch",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Rejects invalid/non-HTTP(S) URLs, asks host permission, chooses Wikipedia/YouTube/Reddit/GitHub adapters or arXiv library handling, and falls back to generic curl/w3m text extraction or direct PDF download."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/index.ts",
+            "entrypoints": [
+              "webfetch execute",
+              "findWebFetchHandler"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+              "title": "src/index.ts"
+            }
+          ],
+          "technology": "URL; domain predicate table",
+          "kind": "subsystem"
+        },
+        {
+          "id": "project.domains.arxiv.records",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1l99r0x"
+          ],
+          "outEdges": [
+            "3nqep8",
+            "nyucxc"
+          ],
+          "title": "Metadata and persistent paper artifacts",
+          "modelRef": "project.domains.arxiv.records",
+          "shape": "cylinder",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Fetches API metadata, PDF and source payloads; emits YAML metadata, BibTeX and a summary; reuses a complete cache entry with last-access timestamp updates or removes/rebuilds the paper directory on refresh."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/webfetch-handlers/domains/arxiv.ts",
+            "entrypoints": [
+              "fetchArxivLibraryContent",
+              "ensureArxivArtifacts",
+              "buildMetadataYaml",
+              "buildBibtex"
+            ],
+            "state": "WEBFETCH_ARXIV_LIBRARY_DIR or default user cache; per-paper PDF, archive, extracted source, summary, metadata, BibTeX and optional converted files.",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts",
+              "title": "src/webfetch-handlers/domains/arxiv.ts"
+            }
+          ],
+          "technology": "arXiv API; files",
+          "kind": "datastore"
+        },
+        {
+          "id": "project.domains.arxiv.conversion",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "3nqep8"
+          ],
+          "outEdges": [
+            "1u8yfq5"
+          ],
+          "title": "Source archive extraction and TeX conversion",
+          "modelRef": "project.domains.arxiv.conversion",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Lists tar entries, rejects absolute/traversing names, extracts validated archives or writes non-tar payload as TeX, searches for a main TeX file and attempts Pandoc Markdown/HTML conversion."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/webfetch-handlers/domains/arxiv.ts",
+            "entrypoints": [
+              "maybeExtractSourceArchive",
+              "findMainTexFile",
+              "maybeConvertTex"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts",
+              "title": "src/webfetch-handlers/domains/arxiv.ts"
+            }
+          ],
+          "technology": "tar; Pandoc",
+          "kind": "subsystem"
+        },
+        {
+          "id": "content_services",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "nyucxc"
+          ],
+          "outEdges": [],
+          "title": "Content and metadata services",
+          "modelRef": "content_services",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Serves ordinary web/PDF URLs, arXiv API/assets, MediaWiki parse data, Arctic Shift post/comment trees, YouTube media and GitHub content."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "HTTPS and tool-specific protocols",
+          "kind": "externalService"
+        },
+        {
+          "id": "converters",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "1u8yfq5"
+          ],
+          "outEdges": [],
+          "title": "Local retrieval and conversion tools",
+          "modelRef": "converters",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "curl, w3m, gh, tar, Pandoc, uvx/yt-dlp/Whisper and the referenced Wikipedia conversion script perform retrieval or document/media conversion with caller process authority."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Child process argv; some shell pipelines",
+          "kind": "externalProcess"
+        }
+      ],
+      "hash": "FFppq6pzR5RV0gz1mP80Wu6-ryajnIBZEBo7BDbZNE4"
+    },
+    "entrybridges": {
+      "_type": "element",
+      "tags": null,
+      "links": null,
+      "_stage": "computed",
+      "sourcePath": "model.c4",
+      "description": null,
+      "title": "OpenCode and MCP entrypoints",
+      "id": "entrybridges",
+      "autoLayout": {
+        "direction": "TB"
+      },
+      "edges": [
+        {
+          "id": "15dd7y9",
+          "parent": null,
+          "source": "opencode",
+          "target": "project.plugin",
+          "label": "Loads exported plugin and tool handlers",
+          "relations": [
+            "vla1k3"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "Plugin API"
+        },
+        {
+          "id": "1fh37n1",
+          "parent": "project",
+          "source": "project.plugin",
+          "target": "project.search",
+          "label": "Invokes websearch execution",
+          "relations": [
+            "12m14em"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "tool callback"
+        },
+        {
+          "id": "sd02oy",
+          "parent": null,
+          "source": "project.search",
+          "target": "searx",
+          "label": "Requests paginated search windows",
+          "relations": [
+            "tuu6gf"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "fetch GET"
+        },
+        {
+          "id": "qh7w1e",
+          "parent": null,
+          "source": "project.mcp",
+          "target": "searx",
+          "label": "Checks instance reachability before startup",
+          "relations": [
+            "1idaung"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "urllib request"
+        },
+        {
+          "id": "svt3k",
+          "parent": null,
+          "source": "project.mcp",
+          "target": "shim",
+          "label": "Invokes locked bundled adapter",
+          "relations": [
+            "8h3fls"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "subprocess.run"
+        },
+        {
+          "id": "16vao9z",
+          "parent": null,
+          "source": "shim",
+          "target": "project.plugin",
+          "label": "Loads packaged plugin entry module",
+          "relations": [
+            "f2d7qu"
+          ],
+          "color": "gray",
+          "line": "dashed",
+          "head": "normal",
+          "technology": "bundled JS entrypoint"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "opencode",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "15dd7y9"
+          ],
+          "title": "OpenCode host",
+          "modelRef": "opencode",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Loads the plugin and supplies permission requests, cancellation, metadata and logging context."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Plugin API",
+          "kind": "externalService"
+        },
+        {
+          "id": "project",
+          "parent": null,
+          "level": 0,
+          "children": [
+            "project.mcp",
+            "project.plugin",
+            "project.search"
+          ],
+          "inEdges": [
+            "15dd7y9",
+            "16vao9z"
+          ],
+          "outEdges": [
+            "sd02oy",
+            "qh7w1e",
+            "svt3k"
+          ],
+          "title": "Improved web tools",
+          "modelRef": "project",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Provides OpenCode websearch/webfetch tools backed by SearxNG, URL-specific extraction adapters and local command-line converters, plus a separately packaged FastMCP wrapper that invokes the same bundled plugin through Bun. Fetched content is returned inline or retained in local artifacts when too large."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "package.json",
+              "src/index.ts",
+              "mcp-server/server.py"
+            ],
+            "ownership": "Repository-owned plugin, domain adapters and Python packaging bridge. OpenCode, FastMCP, the pinned opencode-plugin-mcp-shim, search/content services and command-line converters remain external dependencies. The tree contains no vendored application fork.",
+            "sourceRevision": "7d424949bfeb0d75cc67b662e98742df0dfcfa4c"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/package.json",
+              "title": "package.json"
+            },
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+              "title": "src/index.ts"
+            },
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py",
+              "title": "mcp-server/server.py"
+            }
+          ],
+          "technology": "Bun/TypeScript; OpenCode plugin; Python/FastMCP",
+          "kind": "repository",
+          "depth": 1,
+          "navigateTo": "subsystems"
+        },
+        {
+          "id": "project.mcp",
+          "parent": "project",
+          "level": 1,
+          "children": [],
+          "inEdges": [],
+          "outEdges": [
+            "qh7w1e",
+            "svt3k"
+          ],
+          "title": "FastMCP adapter and bundled runtime packaging",
+          "modelRef": "project.mcp",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Exposes annotated webfetch/websearch MCP tools and a startup health check; invokes a locked external shim/plugin bundle per call with a 30-second Python subprocess timeout. Hatch builds plugin and shim bundles from frozen production dependencies and includes them in the wheel."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": [
+              "mcp-server/server.py",
+              "mcp-server/hatch_build.py",
+              "mcp-server/pyproject.toml"
+            ],
+            "entrypoints": [
+              "server.main",
+              "webfetch",
+              "websearch",
+              "CustomBuildHook.initialize"
+            ],
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py",
+              "title": "mcp-server/server.py"
+            },
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/hatch_build.py",
+              "title": "mcp-server/hatch_build.py"
+            },
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/pyproject.toml",
+              "title": "mcp-server/pyproject.toml"
+            }
+          ],
+          "technology": "Python/FastMCP; Hatch; Bun",
+          "kind": "application"
+        },
+        {
+          "id": "shim",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "svt3k"
+          ],
+          "outEdges": [
+            "16vao9z"
+          ],
+          "title": "Shared OpenCode-to-MCP shim",
+          "modelRef": "shim",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "The pinned external @dzackgarza/opencode-plugin-mcp-shim supplies tool invocation context and loads the bundled plugin in Bun."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "Bun process; JSON argv/stdout",
+          "kind": "externalProcess"
+        },
+        {
+          "id": "project.plugin",
+          "parent": "project",
+          "level": 1,
+          "children": [],
+          "inEdges": [
+            "15dd7y9",
+            "16vao9z"
+          ],
+          "outEdges": [
+            "1fh37n1"
+          ],
+          "title": "OpenCode plugin surface",
+          "modelRef": "project.plugin",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Constructs tool schemas, normal/debug identifiers, OpenCode permission/metadata integration and logging around the search/fetch workflows."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/index.ts",
+            "entrypoints": "ImprovedWebSearchPlugin",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+              "title": "src/index.ts"
+            }
+          ],
+          "technology": "OpenCode plugin API; Zod",
+          "kind": "application"
+        },
+        {
+          "id": "project.search",
+          "parent": "project",
+          "level": 1,
+          "children": [],
+          "inEdges": [
+            "1fh37n1"
+          ],
+          "outEdges": [
+            "sd02oy"
+          ],
+          "title": "SearxNG query and result pipeline",
+          "modelRef": "project.search",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Validates query/category/offset/limit, adds site restrictions and category bangs, maps recency to time ranges, requests result pages until the requested window is filled, validates response JSON and formats results/answers/suggestions/engine failures."
+          },
+          "tags": [
+            "owned"
+          ],
+          "metadata": {
+            "sourcePaths": "src/index.ts",
+            "entrypoints": [
+              "websearchTool.execute",
+              "buildQueryUrl",
+              "formatResults"
+            ],
+            "state": "Transient collected result pages; cancellation combines host abort and timeout.",
+            "ownership": "Repository-maintained implementation in inspected tree"
+          },
+          "links": [
+            {
+              "url": "https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts",
+              "title": "src/index.ts"
+            }
+          ],
+          "technology": "fetch; AbortSignal; Zod",
+          "kind": "subsystem"
+        },
+        {
+          "id": "searx",
+          "parent": null,
+          "level": 0,
+          "children": [],
+          "inEdges": [
+            "sd02oy",
+            "qh7w1e"
+          ],
+          "outEdges": [],
+          "title": "Configured SearxNG instance",
+          "modelRef": "searx",
+          "shape": "rectangle",
+          "color": "primary",
+          "style": {
+            "opacity": 15,
+            "size": "md"
+          },
+          "description": {
+            "txt": "Executes search queries and returns JSON results, answers, suggestions and engine status."
+          },
+          "tags": [
+            "external"
+          ],
+          "metadata": {
+            "ownership": "External dependency; implementation is outside this repository"
+          },
+          "technology": "HTTP GET /search JSON",
+          "kind": "externalService"
+        }
+      ],
+      "hash": "-ZR015X3zGfzQHawAMsq7R4EnJM9jt8LARVaPqdYVVM"
+    }
+  },
+  "deployments": {
+    "elements": {},
+    "relations": {}
+  },
+  "imports": {},
+  "manualLayouts": {}
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://likec4.dev/schemas/config.json",
+  "name": "improved-webtools",
+  "title": "Improved web tools architecture",
+  "metadata": {
+    "description": "Source-derived semantic architecture at 7d424949bfeb0d75cc67b662e98742df0dfcfa4c"
+  }
+}

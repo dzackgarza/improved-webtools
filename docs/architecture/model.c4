@@ -1,0 +1,396 @@
+// Canonical semantic model; native exports are generated with LikeC4 1.61.1.
+specification {
+  element repository
+  element application
+  element library
+  element subsystem
+  element datastore { style { shape cylinder } }
+  element externalProcess
+  element externalService
+  element actor
+  tag owned
+  tag upstream
+  tag external
+  tag generated
+  tag build
+  tag test
+  tag legacy
+}
+
+model {
+  project = repository "Improved web tools" {
+    #owned
+    description "Provides OpenCode websearch/webfetch tools backed by SearxNG, URL-specific extraction adapters and local command-line converters, plus a separately packaged FastMCP wrapper that invokes the same bundled plugin through Bun. Fetched content is returned inline or retained in local artifacts when too large."
+    technology "Bun/TypeScript; OpenCode plugin; Python/FastMCP"
+    metadata {
+      sourcePaths ["package.json", "src/index.ts", "mcp-server/server.py"]
+      ownership "Repository-owned plugin, domain adapters and Python packaging bridge. OpenCode, FastMCP, the pinned opencode-plugin-mcp-shim, search/content services and command-line converters remain external dependencies. The tree contains no vendored application fork."
+      sourceRevision "7d424949bfeb0d75cc67b662e98742df0dfcfa4c"
+    }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/package.json "package.json"
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts"
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py "mcp-server/server.py"
+    plugin = application "OpenCode plugin surface" {
+      #owned
+      description "Constructs tool schemas, normal/debug identifiers, OpenCode permission/metadata integration and logging around the search/fetch workflows."
+      technology "OpenCode plugin API; Zod"
+      metadata {
+        sourcePaths ["src/index.ts"]
+        entrypoints ["ImprovedWebSearchPlugin"]
+        ownership "Repository-maintained implementation in inspected tree"
+      }
+      link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts"
+    }
+    search = subsystem "SearxNG query and result pipeline" {
+      #owned
+      description "Validates query/category/offset/limit, adds site restrictions and category bangs, maps recency to time ranges, requests result pages until the requested window is filled, validates response JSON and formats results/answers/suggestions/engine failures."
+      technology "fetch; AbortSignal; Zod"
+      metadata {
+        sourcePaths ["src/index.ts"]
+        entrypoints ["websearchTool.execute", "buildQueryUrl", "formatResults"]
+        state "Transient collected result pages; cancellation combines host abort and timeout."
+        ownership "Repository-maintained implementation in inspected tree"
+      }
+      link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts"
+    }
+    fetching = library "URL fetching pipeline" {
+      #owned
+      description "Selects a specialized domain adapter or a generic HTTP/PDF path, passes results through optional cache and final output formatting, and preserves explicit source/route metadata."
+      technology "TypeScript; HTTP; child processes"
+      metadata {
+        sourcePaths ["src/index.ts"]
+        ownership "Repository-maintained implementation in inspected tree"
+      }
+      link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts"
+      dispatch = subsystem "Protocol validation and route dispatch" {
+        #owned
+        description "Rejects invalid/non-HTTP(S) URLs, asks host permission, chooses Wikipedia/YouTube/Reddit/GitHub adapters or arXiv library handling, and falls back to generic curl/w3m text extraction or direct PDF download."
+        technology "URL; domain predicate table"
+        metadata {
+          sourcePaths ["src/index.ts"]
+          entrypoints ["webfetch execute", "findWebFetchHandler"]
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts"
+      }
+      cache = datastore "Fetch-result cache and output artifacts" {
+        #owned
+        description "Stores URL-hashed JSON results when explicitly enabled, validates payloads/TTL and honors refresh. Excludes binary and arXiv-library results from generic caching. Counts report tokens, returns full content inline under the limit and writes the full report to /tmp otherwise."
+        technology "SHA-256; Bun.file/write; js-tiktoken"
+        metadata {
+          sourcePaths ["src/index.ts"]
+          entrypoints ["readWebFetchCache", "writeWebFetchCache", "formatWebFetchOutput"]
+          state "Configured cache directory with TTL JSON records; /tmp full text reports and downloaded PDFs are separate returned artifacts."
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts"
+      }
+      commands = subsystem "Command execution and generic web/PDF adapter" {
+        #owned
+        description "Spawns commands with captured streams and a kill timeout. Uses shell-based curl HEAD/body requests and w3m text conversion, detects PDF content type, and downloads PDF responses to a temporary directory."
+        technology "Bun.spawn; curl; w3m"
+        metadata {
+          sourcePaths ["src/index.ts"]
+          entrypoints ["runCommand", "fetchHttpMetadata", "fetchWebContentWithW3M", "downloadPdfToTemp"]
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts"
+      }
+    }
+    domains = library "Domain-specific extraction adapters" {
+      #owned
+      description "Owns URL normalization and service-specific source interpretation rather than treating every page as generic HTML."
+      technology "TypeScript"
+      metadata {
+        sourcePaths ["src/webfetch-handlers/domains/github.ts", "src/webfetch-handlers/domains/arxiv.ts"]
+        ownership "Repository-maintained implementation in inspected tree"
+      }
+      link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/github.ts "src/webfetch-handlers/domains/github.ts"
+      link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts "src/webfetch-handlers/domains/arxiv.ts"
+      github = subsystem "GitHub CLI adapter" {
+        #owned
+        description "Parses repository URLs and builds gh argv for repository, file, commit, release, issue and pull-request views/lists, returning the command stdout and normalized source URL."
+        technology "gh command plans"
+        metadata {
+          sourcePaths ["src/webfetch-handlers/domains/github.ts"]
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/github.ts "src/webfetch-handlers/domains/github.ts"
+      }
+      reddit = subsystem "Reddit archive-tree adapter" {
+        #owned
+        description "Extracts post identifiers, fetches Arctic Shift post and nested-comment payloads concurrently, validates schemas/post identity, renders the nested tree and raises a dedicated error when returned comments are fewer than the reported count."
+        technology "Arctic Shift HTTP JSON; Zod"
+        metadata {
+          sourcePaths ["src/webfetch-handlers/domains/reddit.ts"]
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/reddit.ts "src/webfetch-handlers/domains/reddit.ts"
+      }
+      wikipedia = subsystem "Wikipedia parse and conversion adapter" {
+        #owned
+        description "Resolves wiki/index.php titles, requests the MediaWiki parse API and forwards article HTML/title/URL through a uvx Python conversion command. The converter path is computed in index.ts; no implementation at that computed src/scripts path is tracked in this revision."
+        technology "MediaWiki HTTP; uvx; temporary HTML"
+        metadata {
+          sourcePaths ["src/webfetch-handlers/domains/wikipedia.ts", "src/index.ts"]
+          state "Temporary HTML directory removed in finally."
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/wikipedia.ts "src/webfetch-handlers/domains/wikipedia.ts"
+        link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts"
+      }
+      youtube = subsystem "YouTube transcript adapter" {
+        #owned
+        description "Normalizes video links, runs yt-dlp with optional cookie-file settings to discover/download English subtitles, strips VTT timing/markup, then attempts audio download and Whisper transcription when captions are unavailable."
+        technology "yt-dlp; uvx; Whisper; Bun/Node JS runtimes"
+        metadata {
+          sourcePaths ["src/webfetch-handlers/domains/youtube.ts"]
+          state "Temporary subtitle/audio/transcript directory removed on completion."
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/youtube.ts "src/webfetch-handlers/domains/youtube.ts"
+      }
+      arxiv = library "arXiv local-library workflow" {
+        #owned
+        description "Normalizes supported arXiv IDs/URLs and coordinates a persistent per-paper library rather than the generic response cache."
+        technology "HTTP; XML; local filesystem"
+        metadata {
+          sourcePaths ["src/webfetch-handlers/domains/arxiv.ts"]
+          ownership "Repository-maintained implementation in inspected tree"
+        }
+        link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts "src/webfetch-handlers/domains/arxiv.ts"
+        records = datastore "Metadata and persistent paper artifacts" {
+          #owned
+          description "Fetches API metadata, PDF and source payloads; emits YAML metadata, BibTeX and a summary; reuses a complete cache entry with last-access timestamp updates or removes/rebuilds the paper directory on refresh."
+          technology "arXiv API; files"
+          metadata {
+            sourcePaths ["src/webfetch-handlers/domains/arxiv.ts"]
+            entrypoints ["fetchArxivLibraryContent", "ensureArxivArtifacts", "buildMetadataYaml", "buildBibtex"]
+            state "WEBFETCH_ARXIV_LIBRARY_DIR or default user cache; per-paper PDF, archive, extracted source, summary, metadata, BibTeX and optional converted files."
+            ownership "Repository-maintained implementation in inspected tree"
+          }
+          link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts "src/webfetch-handlers/domains/arxiv.ts"
+        }
+        conversion = subsystem "Source archive extraction and TeX conversion" {
+          #owned
+          description "Lists tar entries, rejects absolute/traversing names, extracts validated archives or writes non-tar payload as TeX, searches for a main TeX file and attempts Pandoc Markdown/HTML conversion."
+          technology "tar; Pandoc"
+          metadata {
+            sourcePaths ["src/webfetch-handlers/domains/arxiv.ts"]
+            entrypoints ["maybeExtractSourceArchive", "findMainTexFile", "maybeConvertTex"]
+            ownership "Repository-maintained implementation in inspected tree"
+          }
+          link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts "src/webfetch-handlers/domains/arxiv.ts"
+        }
+      }
+    }
+    mcp = application "FastMCP adapter and bundled runtime packaging" {
+      #owned
+      description "Exposes annotated webfetch/websearch MCP tools and a startup health check; invokes a locked external shim/plugin bundle per call with a 30-second Python subprocess timeout. Hatch builds plugin and shim bundles from frozen production dependencies and includes them in the wheel."
+      technology "Python/FastMCP; Hatch; Bun"
+      metadata {
+        sourcePaths ["mcp-server/server.py", "mcp-server/hatch_build.py", "mcp-server/pyproject.toml"]
+        entrypoints ["server.main", "webfetch", "websearch", "CustomBuildHook.initialize"]
+        ownership "Repository-maintained implementation in inspected tree"
+      }
+      link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py "mcp-server/server.py"
+      link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/hatch_build.py "mcp-server/hatch_build.py"
+      link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/pyproject.toml "mcp-server/pyproject.toml"
+    }
+    engineering = subsystem "Configuration, test and distribution tooling" {
+      #build, #test
+      description "Provides OpenCode plugin/MCP/debug configurations, Bun/Python tests and live verification scripts, TypeScript/package metadata, publishing workflows and Spec Kit development scripts."
+      technology "Bun; pytest; CI"
+      metadata {
+        sourcePaths ["package.json", "mcp-server/package.json", "scripts/verify-youtube-live.ts"]
+        ownership "Repository-maintained implementation in inspected tree"
+      }
+      link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/package.json "package.json"
+      link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/package.json "mcp-server/package.json"
+      link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/scripts/verify-youtube-live.ts "scripts/verify-youtube-live.ts"
+    }
+  }
+  opencode = externalService "OpenCode host" {
+    #external
+    description "Loads the plugin and supplies permission requests, cancellation, metadata and logging context."
+    technology "Plugin API"
+    metadata {
+      ownership "External dependency; implementation is outside this repository"
+    }
+  }
+  searx = externalService "Configured SearxNG instance" {
+    #external
+    description "Executes search queries and returns JSON results, answers, suggestions and engine status."
+    technology "HTTP GET /search JSON"
+    metadata {
+      ownership "External dependency; implementation is outside this repository"
+    }
+  }
+  content_services = externalService "Content and metadata services" {
+    #external
+    description "Serves ordinary web/PDF URLs, arXiv API/assets, MediaWiki parse data, Arctic Shift post/comment trees, YouTube media and GitHub content."
+    technology "HTTPS and tool-specific protocols"
+    metadata {
+      ownership "External dependency; implementation is outside this repository"
+    }
+  }
+  converters = externalProcess "Local retrieval and conversion tools" {
+    #external
+    description "curl, w3m, gh, tar, Pandoc, uvx/yt-dlp/Whisper and the referenced Wikipedia conversion script perform retrieval or document/media conversion with caller process authority."
+    technology "Child process argv; some shell pipelines"
+    metadata {
+      ownership "External dependency; implementation is outside this repository"
+    }
+  }
+  shim = externalProcess "Shared OpenCode-to-MCP shim" {
+    #external
+    description "The pinned external @dzackgarza/opencode-plugin-mcp-shim supplies tool invocation context and loads the bundled plugin in Bun."
+    technology "Bun process; JSON argv/stdout"
+    metadata {
+      ownership "External dependency; implementation is outside this repository"
+    }
+  }
+  opencode -> project.plugin "Loads exported plugin and tool handlers" {
+    technology "Plugin API"
+    metadata { evidence ["package.json:module", "src/index.ts:ImprovedWebSearchPlugin"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/package.json "package.json:module"
+  }
+  project.plugin -> project.search "Invokes websearch execution" {
+    technology "tool callback"
+    metadata { evidence ["src/index.ts:websearchTool.execute"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts:websearchTool.execute"
+  }
+  project.plugin -> project.fetching.dispatch "Invokes webfetch execution" {
+    technology "tool callback"
+    metadata { evidence ["src/index.ts:return tool map"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts:return tool map"
+  }
+  project.search -> searx "Requests paginated search windows" {
+    technology "fetch GET"
+    metadata { evidence ["src/index.ts:websearchTool.execute"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts:websearchTool.execute"
+  }
+  project.fetching.dispatch -> project.fetching.cache "Reads/writes reusable results and formats output" {
+    technology "readWebFetchCache/writeWebFetchCache/formatWebFetchOutput"
+    metadata { evidence ["src/index.ts:webfetch execute"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts:webfetch execute"
+  }
+  project.fetching.dispatch -> project.fetching.commands "Runs generic HTTP/PDF retrieval" {
+    technology "fetchHttpMetadata/downloadPdfToTemp/fetchWebContentWithW3M"
+    metadata { evidence ["src/index.ts:webfetch default branch"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts:webfetch default branch"
+  }
+  project.fetching.dispatch -> project.domains.github "Selects GitHub URL command plan" {
+    technology "fetchGitHubContent"
+    metadata { evidence ["src/index.ts:webFetchDomainHandlers"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts:webFetchDomainHandlers"
+  }
+  project.fetching.dispatch -> project.domains.reddit "Selects Reddit permalink extraction" {
+    technology "fetchRedditPostMarkdown"
+    metadata { evidence ["src/index.ts:webFetchDomainHandlers"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts:webFetchDomainHandlers"
+  }
+  project.fetching.dispatch -> project.domains.wikipedia "Selects MediaWiki conversion" {
+    technology "fetchWikipediaMarkdown"
+    metadata { evidence ["src/index.ts:webFetchDomainHandlers"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts:webFetchDomainHandlers"
+  }
+  project.fetching.dispatch -> project.domains.youtube "Selects subtitle/audio transcript flow" {
+    technology "fetchYoutubeTranscriptMarkdown"
+    metadata { evidence ["src/index.ts:webFetchDomainHandlers"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts:webFetchDomainHandlers"
+  }
+  project.fetching.dispatch -> project.domains.arxiv.records "Builds or reuses local paper artifacts" {
+    technology "fetchArxivLibraryContent"
+    metadata { evidence ["src/index.ts:webfetch useArxivLibrary"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts:webfetch useArxivLibrary"
+  }
+  project.domains.arxiv.records -> project.domains.arxiv.conversion "Extracts source and converts main TeX file" {
+    technology "maybeExtractSourceArchive/maybeConvertTex"
+    metadata { evidence ["src/webfetch-handlers/domains/arxiv.ts:ensureArxivArtifacts"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts "src/webfetch-handlers/domains/arxiv.ts:ensureArxivArtifacts"
+  }
+  project.domains.arxiv.records -> content_services "Fetches API metadata, PDF and source" {
+    technology "fetch"
+    metadata { evidence ["src/webfetch-handlers/domains/arxiv.ts:ensureArxivArtifacts"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts "src/webfetch-handlers/domains/arxiv.ts:ensureArxivArtifacts"
+  }
+  project.domains.reddit -> content_services "Fetches post and comment tree" {
+    technology "Arctic Shift requests"
+    metadata { evidence ["src/webfetch-handlers/domains/reddit.ts:fetchRedditPostMarkdown"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/reddit.ts "src/webfetch-handlers/domains/reddit.ts:fetchRedditPostMarkdown"
+  }
+  project.domains.wikipedia -> content_services "Fetches parsed article HTML" {
+    technology "MediaWiki API"
+    metadata { evidence ["src/webfetch-handlers/domains/wikipedia.ts:fetchWikipediaMarkdown"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/wikipedia.ts "src/webfetch-handlers/domains/wikipedia.ts:fetchWikipediaMarkdown"
+  }
+  project.domains.youtube -> converters "Downloads captions or transcribes audio" {
+    technology "runCommand"
+    metadata { evidence ["src/webfetch-handlers/domains/youtube.ts:fetchYoutubeTranscriptMarkdown"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/youtube.ts "src/webfetch-handlers/domains/youtube.ts:fetchYoutubeTranscriptMarkdown"
+  }
+  project.domains.github -> converters "Executes gh command plan" {
+    technology "runCommand"
+    metadata { evidence ["src/webfetch-handlers/domains/github.ts:fetchGitHubContent"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/github.ts "src/webfetch-handlers/domains/github.ts:fetchGitHubContent"
+  }
+  project.fetching.commands -> converters "Executes local commands with timeout" {
+    technology "Bun.spawn"
+    metadata { evidence ["src/index.ts:runCommand"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/index.ts "src/index.ts:runCommand"
+  }
+  project.domains.arxiv.conversion -> converters "Runs archive and TeX utilities" {
+    technology "tar/Pandoc"
+    metadata { evidence ["src/webfetch-handlers/domains/arxiv.ts:maybeExtractSourceArchive and maybeConvertTex"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/arxiv.ts "src/webfetch-handlers/domains/arxiv.ts:maybeExtractSourceArchive and maybeConvertTex"
+  }
+  project.domains.wikipedia -> converters "Invokes referenced Python HTML converter" {
+    technology "uvx"
+    metadata { evidence ["src/webfetch-handlers/domains/wikipedia.ts:convertWikipediaHtmlToMarkdown"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/src/webfetch-handlers/domains/wikipedia.ts "src/webfetch-handlers/domains/wikipedia.ts:convertWikipediaHtmlToMarkdown"
+  }
+  project.mcp -> shim "Invokes locked bundled adapter" {
+    technology "subprocess.run"
+    metadata { evidence ["mcp-server/server.py:_run_tool", "mcp-server/hatch_build.py:initialize"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py "mcp-server/server.py:_run_tool"
+  }
+  shim -> project.plugin "Loads packaged plugin entry module" {
+    technology "bundled JS entrypoint"
+    metadata { evidence ["mcp-server/server.py:PLUGIN_ENTRY", "mcp-server/hatch_build.py:initialize"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py "mcp-server/server.py:PLUGIN_ENTRY"
+  }
+  project.mcp -> searx "Checks instance reachability before startup" {
+    technology "urllib request"
+    metadata { evidence ["mcp-server/server.py:main"] }
+    link https://github.com/dzackgarza/improved-webtools/blob/7d424949bfeb0d75cc67b662e98742df0dfcfa4c/mcp-server/server.py "mcp-server/server.py:main"
+  }
+}
+
+views {
+  view index {
+    title "Repository and external boundaries"
+    include project, opencode, searx, content_services, converters, shim
+    autoLayout TopBottom
+  }
+  view subsystems of project {
+    title "Major subsystems"
+    include project.plugin, project.search, project.fetching, project.domains, project.mcp, project.engineering
+    autoLayout TopBottom
+  }
+  view retrieval of project.fetching {
+    title "Fetch routing, caching and conversion"
+    include project.plugin, project.fetching.dispatch, project.fetching.cache, project.fetching.commands, project.domains.github, project.domains.reddit, project.domains.wikipedia, project.domains.youtube, converters
+    autoLayout TopBottom
+  }
+  view arxivflow of project.domains.arxiv {
+    title "Persistent paper acquisition and conversion"
+    include project.fetching.dispatch, project.domains.arxiv.records, project.domains.arxiv.conversion, content_services, converters
+    autoLayout TopBottom
+  }
+  view entrybridges {
+    title "OpenCode and MCP entrypoints"
+    include opencode, project.plugin, project.search, searx, project.mcp, shim
+    autoLayout TopBottom
+  }
+}

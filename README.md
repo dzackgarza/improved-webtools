@@ -1,5 +1,7 @@
 # Improved Web Tools
 
+[Architecture map](ARCHITECTURE.md) — implemented subsystems, source references, diagrams and machine-readable model.
+
 OpenCode plugin that shadows the built-in `webfetch` and `websearch` tools.
 It also includes a FastMCP wrapper for the same logic.
 
