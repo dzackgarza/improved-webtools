@@ -7,6 +7,8 @@
 > task IDs, order, prerequisites, acceptance criteria and evidence. Verify the transfer
 > on the issue before retiring the old tracker. An open obligation stays open.
 
+The [constitution](.specify/memory/constitution.md) states this repository's principles with their sources; the development feedback loop is specified in [specs/000-feedback-loop/spec.md](specs/000-feedback-loop/spec.md).
+
 # Agent Guidelines: Improved Web Tools
 
 This plugin exists for the sole purpose of shadowing and overriding the default OpenCode built-in tools.

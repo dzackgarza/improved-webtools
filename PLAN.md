@@ -2,7 +2,8 @@ The most pressing work is:
 
 1. [#58: Diagnostic text looks like prompt injection](https://github.com/dzackgarza/improved-webtools/issues/58)
 
-   This is the highest priority. It affects most tool responses. Agents can reject valid output or report false compromise warnings. Current source still emits credential-like “passphrase” text across both tools.
+   ~~This is the highest priority. It affects most tool responses. Agents can reject valid output or report false compromise warnings. Current source still emits credential-like “passphrase” text across both tools.~~
+   **Correction (2026-12-12):** delivered. #58 was closed as completed by PR #63 (merged 2026-11-28, 32148c9); `tests/integration/diagnostic-output.test.ts` asserts that output has the diagnostic header and no passphrase or `ISSUES.md` text.
 
 2. [#47: Search stability and transparency](https://github.com/dzackgarza/improved-webtools/issues/47)
 
@@ -14,7 +15,8 @@ The most pressing work is:
 
 4. [#57: Error output points to a removed ISSUES.md](https://github.com/dzackgarza/improved-webtools/issues/57)
 
-   Current source contains both stale instructions. This compounds #58 because agents receive an unsafe-looking directive with no valid destination. Fix #57 and #58 together.
+   ~~Current source contains both stale instructions. This compounds #58 because agents receive an unsafe-looking directive with no valid destination. Fix #57 and #58 together.~~
+   **Correction (2026-12-12):** #57 was closed as a duplicate on 2026-11-21 and its text was removed with #58 by PR #63.
 
 5. [PR #56 / Issue #49: Advanced handlers remain stranded](https://github.com/dzackgarza/improved-webtools/pull/56)
 
@@ -24,7 +26,7 @@ The most pressing work is:
 
    This is the largest structural issue. Package installation still depends on local source layout. It matters after the direct tool failures above.
 
-Recommended order: combine #58 with #57, then complete #47, then #48. Triage PR #56 before resuming #49. Treat #46 as a ledger, not executable work.
+~~Recommended order: combine #58 with #57, then complete #47, then #48.~~ **Correction (2026-12-12):** #58 and #57 are done (PR #63), and #47 records that it is blocked by #51, so the order that puts #47 next is stale (#47, IWT-047-ORDER-01). Triage PR #56 before resuming #49. Treat #46 as a ledger, not executable work.
 
 ---
 
@@ -85,7 +87,7 @@ Canonical sources:
 
 Current evidence:
 
-- `src/index.ts` emits passphrase text and references removed `ISSUES.md` reporting.
+- ~~`src/index.ts` emits passphrase text and references removed `ISSUES.md` reporting.~~ Corrected 2026-12-12: removed by PR #63.
 - #48 contains a recent static HTML extraction failure.
 - PR #56 remains open with failed checks and unresolved correctness claims.
 - #51 documents isolated installation failure from repository-relative adapter paths.

@@ -59,9 +59,10 @@ Searches the web using specific query parameters.
 
 - `query`: (string) Search terms.
 - `category?`: (string) Narrow search to specific categories.
-- `num_results?`: (number) Number of results to return.
-- `offset?`: (number) Result pagination offset.
-- `recency?`: (number) Filter by recency.
+- `num_results?`: (number, 1–20, default 8) Number of results to return.
+- `offset?`: (number, 0–200, default 0) Result pagination offset.
+- `recency?`: (number, days) At most 1 selects the last day, at most 31 the last month, anything larger the last year; 0 or omitted applies no time filter.
+- `domains?`: (string list) Restrict results to these domains.
 
 The installed wheel contains Bun bundles of the TypeScript plugin and the pinned upstream `opencode-plugin-mcp-shim/run-tool.ts`. Both tools execute those assets from the installed package.
 

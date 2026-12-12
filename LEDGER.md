@@ -5,7 +5,7 @@
 - **Shadowing**: The plugin is confirmed to shadow `webfetch` and `websearch` in both local and remote modes.
 - **Simplified Schema**: Standardized on `snake_case` and excised the braindead hand-rolled batching from `websearch`.
 - **overwrite_cache**: Standardized the `overwrite_cache` boolean flag for `webfetch`, replacing the leaked `cache_mode` abstraction.
-- **Passphrases**: Shadowing is verified by the presence of `PASS_WEBFETCH_SHADOW_20260305_C3D2` in the output.
+- ~~**Passphrases**: Shadowing is verified by the presence of `PASS_WEBFETCH_SHADOW_20260305_C3D2` in the output.~~ **Correction (2026-12-12):** passphrase text was removed by PR #63 (#58); output now opens with the diagnostic header `[improved-webtools diagnostic] ID: improved-webtools/<tool>`, and the integration tests prove shadowing through OpenCode.
 - **Corrected Config**: Corrected placeholder paths in `.config/opencode.json` and `.config/opencode.debug.json` to enable reliable local testing.
 
 ## Outstanding Gaps

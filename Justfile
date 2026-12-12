@@ -17,7 +17,7 @@ default:
 test-commit:
     @just -f ~/ai-review-ci/justfiles/bun.just -d . test-commit
 
-[doc("Run the full Bun test suite before pushing.")]
+[doc("Run push-tier QC: central syntax checks of outgoing files (invoked by pre-push).")]
 [private]
 test-push:
     @just -f ~/ai-review-ci/justfiles/bun.just -d . test-push

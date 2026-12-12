@@ -132,6 +132,8 @@ A tool that truncates the page removes this choice and hides that it did.
 - `WEBFETCH_CACHE_TTL_DAYS`: Required when the webfetch cache is enabled.
   Set it to a positive integer.
 
+- `WIKIPEDIA_API_USER_AGENT`: Optionally overrides the User-Agent sent to the Wikipedia API (default `opencode-improved-webfetch/1.0 (plugin)`).
+
 - `WEBFETCH_ARXIV_LIBRARY_DIR`: Overrides the default artifact root at `~/.cache/opencode-arxiv-library`
 
 - `YTDLP_COOKIES_FILE`: Optionally points at a Netscape-format cookie jar for `yt-dlp` when YouTube bot-checks gate spoken/informational videos
@@ -140,12 +142,32 @@ A tool that truncates the page removes this choice and hides that it did.
 
 ### `websearch`
 
-Searches the web with optional category narrowing (e.g., news, npm, pypi, gh, science).
-Supports pagination via `offset` and `num_results`. In debug mode the same behavior is exposed as `websearch_debug`.
+Searches the web through the SearxNG instance at `SEARXNG_INSTANCE_URL`.
+Without that variable the tool answers that web search is unavailable.
+In debug mode the same behavior is exposed as `websearch_debug`.
+
+**Parameters:**
+
+- `query`: (string) The search terms. An empty query is an error.
+
+- `category?`: (string) One of `news`, `it`, `npm`, `pypi`, `st`, `gh`, `hf`, `ollama`, `hn`, `science`, `arx`, `cr`, `gos`, `se`, `aa`, `lg`, sent to SearxNG as the matching bang.
+  Any other value, or a value written with `!`, is an error.
+
+- `num_results?`: (number) Results to return, clamped to 1–20; default 8.
+
+- `offset?`: (number) Non-negative integer offset of the first result, at most 200.
+  The tool reads SearxNG result pages (at most 20) until the requested window is filled.
+
+- `recency?`: (number) Days.
+  At most 1 selects SearxNG `time_range=day`, at most 31 selects `month`, anything larger selects `year`.
+
+- `domains?`: (string array) Restricts the query with an OR of `site:` clauses.
+
+The output shows the returned rows and their positions only; SearxNG reports no total hit count, and the tool prints none.
 
 ## Dependencies
 
-- **Runtime**: Bun, `@opencode-ai/plugin`, `js-tiktoken`
+- **Runtime**: Bun, `@opencode-ai/plugin`, `js-tiktoken`, `zod`
 
 - **Commands**: `gh`, `w3m`, `curl`
 
@@ -159,6 +181,7 @@ Run checks and tests:
 
 ```bash
 just typecheck
+just test-file tests/unit/searxng-search.test.ts
 just test
 just mcp-test
 just reddit-live-verify
