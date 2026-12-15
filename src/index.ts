@@ -1,5 +1,9 @@
 import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
+import { statSync } from "node:fs";
+import { mkdtemp, rename, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type Plugin, tool } from "@opencode-ai/plugin";
 import { getEncoding } from "js-tiktoken";
 import { z } from "zod";
@@ -67,7 +71,27 @@ const MAX_LIMIT = 20;
 const MAX_OFFSET = 200;
 const MAX_PAGE_FETCHES = 20;
 const WEBFETCH_INLINE_TOKEN_LIMIT = 20_000;
+const DEFAULT_WEBFETCH_MAX_BYTES = 10_485_760;
+const CURL_METADATA_START = "__IMPROVED_WEBTOOLS_META__";
+const CURL_METADATA_END = "__IMPROVED_WEBTOOLS_END__";
 const TOKEN_ENCODER = getEncoding("o200k_base");
+
+function webFetchMaxBytes(): number {
+  const configured = process.env.WEBFETCH_PDF_MAX_BYTES?.trim();
+  if (configured === undefined || configured.length === 0) {
+    return DEFAULT_WEBFETCH_MAX_BYTES;
+  }
+  assert.ok(
+    /^\d+$/.test(configured),
+    "WEBFETCH_PDF_MAX_BYTES must be a positive integer.",
+  );
+  const value = Number(configured);
+  assert.ok(
+    Number.isSafeInteger(value) && value > 0,
+    "WEBFETCH_PDF_MAX_BYTES must be a positive integer.",
+  );
+  return value;
+}
 
 function diagnosticHeader(toolName: "websearch" | "webfetch"): string[] {
   return [
@@ -212,12 +236,6 @@ type WebFetchCachePayload = {
   cachedAt: string;
 };
 
-type HttpMetadata = {
-  statusCode?: number;
-  contentType?: string;
-  contentLength?: number;
-};
-
 function webFetchCachePath(url: string): string {
   const digest = createHash("sha256").update(url).digest("hex");
   return `${webFetchCacheDir()}/${digest}.json`;
@@ -324,73 +342,225 @@ async function runCommand(
   }
 }
 
-async function fetchWebContentWithW3M(url: URL): Promise<CommandExecutionResult> {
-  return runCommand([
-    "sh",
-    "-lc",
-    `curl -sSL --compressed --max-time 30 ${JSON.stringify(url.toString())} | w3m -dump -T text/html`,
-  ]);
+async function runW3MFromFile(bodyPath: string): Promise<CommandExecutionResult> {
+  const proc = Bun.spawn(["w3m", "-dump", "-T", "text/html"], {
+    stdin: Bun.file(bodyPath),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const timeout = setTimeout(() => {
+    proc.kill("SIGKILL");
+  }, WEBFETCH_COMMAND_TIMEOUT_MS);
+  try {
+    const [stdoutText, stderrText, exitCode] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    return { stdoutText, stderrText, exitCode };
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
-async function fetchHttpMetadata(url: URL): Promise<HttpMetadata> {
-  const result = await runCommand([
-    "sh",
-    "-lc",
-    `curl -sSIL --compressed --max-time 30 ${JSON.stringify(url.toString())}`,
-  ]);
-  if (result.exitCode !== 0) {
-    return {};
+type GenericHttpResponse = {
+  statusCode?: number;
+  contentType?: string;
+  contentLength?: number;
+  effectiveUrl?: string;
+  bodyPath: string;
+  artifactDir: string;
+};
+
+class WebFetchResourceLimitError extends Error {}
+
+function parseCurlMetadata(stdoutText: string): Omit<GenericHttpResponse, "bodyPath" | "artifactDir"> {
+  const start = stdoutText.indexOf(CURL_METADATA_START);
+  const end = stdoutText.indexOf(CURL_METADATA_END, start);
+  if (start < 0 || end < 0) {
+    throw new Error("curl transport returned no structured response metadata.");
   }
-
-  const headerBlocks = result.stdoutText
-    .split(/\r?\n\r?\n/g)
-    .map((block) => block.trim())
-    .filter(Boolean);
-  const finalHeaders = headerBlocks.at(-1) ?? result.stdoutText;
-  const lines = finalHeaders.split(/\r?\n/g);
-  const rawTrimmed = result.stdoutText.trim();
-
-  const statusLine = lines.find((line) => /^HTTP\/\d+(?:\.\d+)?\s+\d{3}\b/i.test(line));
-  const statusCode =
-    statusLine !== undefined
-      ? Number.parseInt(statusLine.replace(/^HTTP\/\d+(?:\.\d+)?\s+/, "").slice(0, 3), 10)
-      : /^\d{3}$/.test(rawTrimmed)
-        ? Number.parseInt(rawTrimmed, 10)
-        : undefined;
-  const contentTypeHeader = lines.find((line) => /^content-type:/i.test(line));
-  const contentLengthHeader = lines.find((line) => /^content-length:/i.test(line));
-  const contentType = contentTypeHeader?.replace(/^content-type:\s*/i, "").trim();
-  const contentLength = Number.parseInt(
-    contentLengthHeader?.replace(/^content-length:\s*/i, "").trim() ?? "",
-    10,
-  );
-
-  return {
-    statusCode:
-      Number.isFinite(statusCode) && (statusCode ?? 0) >= 100 && (statusCode ?? 0) <= 599
-        ? statusCode
-        : undefined,
-    contentType: contentType !== undefined && contentType.length > 0 ? contentType : undefined,
-    contentLength: Number.isFinite(contentLength) && contentLength >= 0 ? contentLength : undefined,
-  };
+  const lines = stdoutText.slice(start + CURL_METADATA_START.length, end).split(/\r?\n/);
+  const rawStatus = lines[1]?.trim() ?? "";
+  const statusCode = /^\d{3}$/.test(rawStatus) ? Number.parseInt(rawStatus, 10) : undefined;
+  const contentType = lines[2]?.trim() || undefined;
+  const effectiveUrl = lines[3]?.trim() || undefined;
+  const rawContentLength = lines[4]?.trim() ?? "";
+  const contentLength = /^\d+$/.test(rawContentLength)
+    ? Number.parseInt(rawContentLength, 10)
+    : undefined;
+  return { statusCode, contentType, effectiveUrl, contentLength };
 }
 
 function isPdfContentType(contentType?: string): boolean {
   return contentType?.toLowerCase().includes("application/pdf") ?? false;
 }
 
-async function downloadPdfToTemp(url: URL): Promise<CommandExecutionResult> {
-  return runCommand([
-    "sh",
-    "-lc",
-    [
-      "set -eu",
-      "tmpdir=$(mktemp -d /tmp/webfetch-pdf-XXXXXX)",
-      'outfile="$tmpdir/document.pdf"',
-      `curl -sSL --compressed --max-time 30 -o "$outfile" ${JSON.stringify(url.toString())}`,
-      'printf "%s\\n" "$outfile"',
-    ].join("; "),
-  ]);
+async function runGenericHttpTransport(
+  url: URL,
+  signal: AbortSignal,
+): Promise<GenericHttpResponse> {
+  const maxBytes = webFetchMaxBytes();
+  const artifactDir = await mkdtemp(join(tmpdir(), "webfetch-http-"));
+  const bodyPath = join(artifactDir, "body");
+  const writeOut = `\n${CURL_METADATA_START}\n%{response_code}\n%{content_type}\n%{url_effective}\n%header{content-length}\n${CURL_METADATA_END}\n`;
+  const args = [
+    "curl",
+    "--silent",
+    "--show-error",
+    "--location",
+    "--compressed",
+    "--max-time",
+    "30",
+    "--output",
+    bodyPath,
+    "--write-out",
+    writeOut,
+    url.toString(),
+  ];
+  let monitor: ReturnType<typeof setInterval> | undefined;
+  let killProcess = () => {};
+  let aborted = false;
+  let limitExceeded = false;
+  const stopProcess = () => {
+    try {
+      killProcess();
+    } catch {
+      return;
+    }
+  };
+  const onAbort = () => {
+    aborted = true;
+    stopProcess();
+  };
+  try {
+    if (signal.aborted) {
+      throw new Error("webfetch cancelled before transfer started.");
+    }
+    const proc = Bun.spawn(args, {
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    killProcess = () => proc.kill("SIGKILL");
+    signal.addEventListener("abort", onAbort, { once: true });
+    monitor = setInterval(() => {
+      try {
+        if (statSync(bodyPath).size > maxBytes) {
+          limitExceeded = true;
+          stopProcess();
+        }
+      } catch {
+        return;
+      }
+    }, 5);
+    const [stdoutText, stderrText, exitCode] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    clearInterval(monitor);
+    monitor = undefined;
+    signal.removeEventListener("abort", onAbort);
+    if (limitExceeded) {
+      throw new WebFetchResourceLimitError(
+        `Response exceeds WEBFETCH_PDF_MAX_BYTES (${maxBytes} bytes); transfer aborted.`,
+      );
+    }
+    if (aborted || signal.aborted) {
+      throw new Error("webfetch cancelled after receiving headers; transfer aborted.");
+    }
+    if (exitCode !== 0) {
+      throw new Error(
+        `curl transport failed (exit ${exitCode}): ${stderrText.trim() || "unknown error"}`,
+      );
+    }
+    const bodyStats = await stat(bodyPath);
+    if (bodyStats.size > maxBytes) {
+      throw new WebFetchResourceLimitError(
+        `Response exceeds WEBFETCH_PDF_MAX_BYTES (${maxBytes} bytes); transfer aborted.`,
+      );
+    }
+    const metadata = parseCurlMetadata(stdoutText);
+    if (metadata.statusCode === undefined) {
+      throw new Error("curl transport returned no HTTP status code.");
+    }
+    return {
+      ...metadata,
+      bodyPath,
+      artifactDir,
+    };
+  } catch (error) {
+    if (monitor !== undefined) {
+      clearInterval(monitor);
+    }
+    signal.removeEventListener("abort", onAbort);
+    await rm(artifactDir, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+async function cleanupArtifactDir(path: string): Promise<void> {
+  await rm(path, { recursive: true, force: true });
+}
+
+async function fetchGenericHttpContent(input: {
+  url: URL;
+  signal: AbortSignal;
+}): Promise<{
+  response: GenericHttpResponse;
+  routeName: string;
+  sourceUrl: string;
+  content: string;
+  kind: "pdf" | "text";
+}> {
+  const response = await runGenericHttpTransport(input.url, input.signal);
+  try {
+    if (isPdfContentType(response.contentType)) {
+      const pdfDir = await mkdtemp(join(tmpdir(), "webfetch-pdf-"));
+      const savedPath = join(pdfDir, "document.pdf");
+      try {
+        await rename(response.bodyPath, savedPath);
+        await cleanupArtifactDir(response.artifactDir);
+      } catch (error) {
+        await cleanupArtifactDir(pdfDir);
+        throw error;
+      }
+      const details = [
+        `Binary content detected: ${response.contentType}.`,
+        `Saved PDF: ${savedPath}`,
+      ];
+      if (response.contentLength !== undefined) {
+        details.push(`Content-Length: ${response.contentLength} bytes`);
+      }
+      details.push(
+        "PDF responses are downloaded directly to a temporary directory instead of being piped through w3m.",
+      );
+      details.push("The saved file contains the PDF response.");
+      return {
+        response,
+        routeName: "default/binary-pdf",
+        sourceUrl: input.url.toString(),
+        content: details.join("\n"),
+        kind: "pdf",
+      };
+    }
+    const extraction = await runW3MFromFile(response.bodyPath);
+    if (extraction.exitCode !== 0) {
+      throw new Error(
+        `default webfetch failed (exit ${extraction.exitCode}): ${extraction.stderrText.trim()}`,
+      );
+    }
+    return {
+      response,
+      routeName: "default",
+      sourceUrl: input.url.toString(),
+      content: extraction.stdoutText,
+      kind: "text",
+    };
+  } finally {
+    await cleanupArtifactDir(response.artifactDir);
+  }
 }
 
 async function formatWebFetchOutput(input: {
@@ -505,6 +675,28 @@ function resolveCategory(category?: string): { bang?: string; error?: string } {
   return { bang: `!${normalized}` };
 }
 
+function appendEngineHealth(
+  lines: string[],
+  unresponsiveEngines: SearxngResponse["unresponsive_engines"],
+): void {
+  if (unresponsiveEngines.length === 0) {
+    return;
+  }
+  lines.push("");
+  lines.push("Search health (untrusted upstream report):");
+  for (const [engine, error] of unresponsiveEngines) {
+    lines.push(`- ${engine}: ${error}`);
+  }
+  const captchaEngines = unresponsiveEngines
+    .filter(([, error]) => /\bcaptcha\b/i.test(error))
+    .map(([engine]) => engine);
+  if (captchaEngines.length > 0) {
+    lines.push(
+      `CAPTCHA reported by: ${captchaEngines.join(", ")}. CAPTCHA handling requires operator action; search coverage may be incomplete.`,
+    );
+  }
+}
+
 function formatResults(input: {
   query: string;
   category?: string;
@@ -542,6 +734,7 @@ function formatResults(input: {
     if (input.response.suggestions.length > 0) {
       lines.push(`Suggestions: ${input.response.suggestions.join(", ")}`);
     }
+    appendEngineHealth(lines, input.response.unresponsive_engines);
     lines.push("");
     lines.push("Continuation hints:");
     lines.push(
@@ -570,6 +763,7 @@ function formatResults(input: {
     }
   }
 
+  appendEngineHealth(lines, input.response.unresponsive_engines);
   lines.push("");
   lines.push("Continuation hints:");
   lines.push(
@@ -693,6 +887,8 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
         const timeRange = mapRecencyToTimeRange(args.recency);
         const neededCount = offset.value + limit;
         const collected: SearxngResult[] = [];
+        const unresponsiveEngines: SearxngResponse["unresponsive_engines"] = [];
+        const seenUnresponsive = new Set<string>();
         let firstResponse: SearxngResponse | undefined;
 
         for (let page = 1; page <= MAX_PAGE_FETCHES && collected.length < neededCount; page += 1) {
@@ -734,6 +930,13 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
           if (!firstResponse) {
             firstResponse = pageData;
           }
+          for (const [engine, error] of pageData.unresponsive_engines) {
+            const key = JSON.stringify([engine, error]);
+            if (!seenUnresponsive.has(key)) {
+              seenUnresponsive.add(key);
+              unresponsiveEngines.push([engine, error]);
+            }
+          }
 
           const pageResults = pageData.results;
           if (pageResults.length === 0) {
@@ -750,6 +953,7 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
         const data: SearxngResponse = {
           ...firstResponse,
           results: windowedResults,
+          unresponsive_engines: unresponsiveEngines,
         };
 
         return [
@@ -792,6 +996,7 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
         args: {
           url: tool.schema.string(),
           overwrite_cache: tool.schema.boolean().optional(),
+          repair_metadata: tool.schema.boolean().optional(),
         },
         async execute(args, context) {
           const rawUrl = args.url.trim();
@@ -832,6 +1037,19 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
             const cacheKey =
               handler?.name === "reddit" ? `reddit-archive-v2:${parsed}` : parsed.toString();
             const useArxivLibrary = isArxivLibraryUrl(parsed);
+            const repairMetadata = args.repair_metadata === true;
+            if (repairMetadata && !useArxivLibrary) {
+              return [
+                ...diagnosticHeader("webfetch"),
+                "repair_metadata is only supported for arXiv library URLs.",
+              ].join("\n");
+            }
+            if (repairMetadata && cacheMode === "refresh") {
+              return [
+                ...diagnosticHeader("webfetch"),
+                "repair_metadata cannot be combined with overwrite_cache: true.",
+              ].join("\n");
+            }
             const cached = useArxivLibrary
               ? undefined
               : await readWebFetchCache(cacheKey, cacheMode);
@@ -845,66 +1063,52 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
             const fetched = useArxivLibrary
               ? await fetchArxivLibraryContent({
                   url: parsed,
-                  cacheMode,
+                  cacheMode: repairMetadata ? "metadata-repair" : cacheMode,
                 })
               : handler
                 ? await handler.handle({ url: parsed })
                 : await (async () => {
-                    const httpMetadata = await fetchHttpMetadata(parsed);
-                    if (isPdfContentType(httpMetadata.contentType)) {
-                      const downloadResult = await downloadPdfToTemp(parsed);
-                      if (downloadResult.exitCode !== 0) {
-                        throw new Error(
-                          `pdf webfetch failed (exit ${downloadResult.exitCode}): ${downloadResult.stderrText.trim()}`,
-                        );
-                      }
-                      const savedPath = downloadResult.stdoutText.trim();
-                      const details = [
-                        `Binary content detected: ${httpMetadata.contentType}.`,
-                        `Saved PDF: ${savedPath}`,
-                      ];
-                      if (httpMetadata.contentLength !== undefined) {
-                        details.push(`Content-Length: ${httpMetadata.contentLength} bytes`);
-                      }
-                      details.push(
-                        "PDF responses are downloaded directly to a temporary directory instead of being piped through w3m.",
-                      );
-                      details.push("The saved file contains the PDF response.");
-                      return {
-                        routeName: "default/binary-pdf",
-                        sourceUrl: parsed.toString(),
-                        content: details.join("\n"),
-                      };
-                    }
-                    const defaultResult = await fetchWebContentWithW3M(parsed);
-                    if (defaultResult.exitCode !== 0) {
-                      throw new Error(
-                        `default webfetch failed (exit ${defaultResult.exitCode}): ${defaultResult.stderrText.trim()}`,
-                      );
-                    }
-                    const serviceMessage = formatArxivServiceMessage({
+                    const initial = await fetchGenericHttpContent({
                       url: parsed,
-                      statusCode: httpMetadata.statusCode,
-                      content: defaultResult.stdoutText,
+                      signal: context.abort,
                     });
+                    const serviceMessage =
+                      initial.kind === "text"
+                        ? formatArxivServiceMessage({
+                            url: parsed,
+                            statusCode: initial.response.statusCode,
+                            content: initial.content,
+                          })
+                        : undefined;
                     if (serviceMessage !== undefined) {
                       const fallbackUrl = buildArxivFallbackUrl(parsed);
                       if (fallbackUrl !== undefined) {
-                        const fallbackResult = await fetchWebContentWithW3M(fallbackUrl);
-                        if (
-                          fallbackResult.exitCode === 0 &&
-                          fallbackResult.stdoutText.trim().length > 0 &&
-                          !isLikelyArxivErrorBody(fallbackResult.stdoutText)
-                        ) {
+                        try {
+                          const fallback = await fetchGenericHttpContent({
+                            url: fallbackUrl,
+                            signal: context.abort,
+                          });
+                          if (
+                            fallback.kind === "text" &&
+                            fallback.content.trim().length > 0 &&
+                            !isLikelyArxivErrorBody(fallback.content)
+                          ) {
+                            return {
+                              routeName: "default",
+                              sourceUrl: fallbackUrl.toString(),
+                              content: [
+                                serviceMessage,
+                                `Fallback: loaded arXiv web page via w3m from ${fallbackUrl.toString()}.`,
+                                "",
+                                fallback.content,
+                              ].join("\n"),
+                            };
+                          }
+                        } catch {
                           return {
                             routeName: "default",
-                            sourceUrl: fallbackUrl.toString(),
-                            content: [
-                              serviceMessage,
-                              `Fallback: loaded arXiv web page via w3m from ${fallbackUrl.toString()}.`,
-                              "",
-                              fallbackResult.stdoutText,
-                            ].join("\n"),
+                            sourceUrl: parsed.toString(),
+                            content: serviceMessage,
                           };
                         }
                       }
@@ -915,9 +1119,9 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
                       };
                     }
                     return {
-                      routeName: "default",
-                      sourceUrl: parsed.toString(),
-                      content: defaultResult.stdoutText,
+                      routeName: initial.routeName,
+                      sourceUrl: initial.sourceUrl,
+                      content: initial.content,
                     };
                   })();
             await writeWebFetchCache(cacheKey, fetched);
@@ -946,6 +1150,7 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
             return [
               ...diagnosticHeader("webfetch"),
               "Failed to fetch URL.",
+              `Reason: ${message}`,
               "Troubleshooting information: webfetch/plugin logs.",
             ].join("\n");
           }

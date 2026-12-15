@@ -77,6 +77,12 @@ async def webfetch(
     overwrite_cache: Annotated[
         CacheRequest, Field(description="Set to true to bypass cached results")
     ] = CacheRequest.REUSE,
+    repair_metadata: Annotated[
+        bool,
+        Field(
+            description="Repair arXiv library metadata only, preserving PDF/source artifacts"
+        ),
+    ] = False,
     ctx: Optional[Context] = None,
 ) -> str:
     """Use when you need to fetch a webpage URL as plain text. Handles GitHub, Reddit, YouTube, Wikipedia, and arXiv.
@@ -85,11 +91,15 @@ async def webfetch(
     and the response gives its path. Read what the task needs from that file, and state only what you read.
     """
     try:
+        arguments: dict[str, object] = {"url": url}
         match overwrite_cache:
-            case CacheRequest.REUSE:
-                return _run_tool("webfetch", {"url": url})
             case CacheRequest.REFRESH:
-                return _run_tool("webfetch", {"url": url, "overwrite_cache": True})
+                arguments["overwrite_cache"] = True
+            case CacheRequest.REUSE:
+                pass
+        if repair_metadata:
+            arguments["repair_metadata"] = True
+        return _run_tool("webfetch", arguments)
     except subprocess.TimeoutExpired:
         return f"Error: webfetch timeout (>30s) for URL: {url}"
     except Exception as e:

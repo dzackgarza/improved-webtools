@@ -94,6 +94,8 @@ In debug mode the same behavior is exposed as `webfetch_debug`.
 
 - `overwrite_cache?`: (boolean) Set to `true` to bypass cached results and force a fresh fetch.
 
+- `repair_metadata?`: (boolean) For arXiv library URLs only, repair repairable missing, malformed or schema-invalid metadata from Atom while preserving existing PDF/source/converted artifacts. Default malformed/cache metadata failures remain non-mutating; `overwrite_cache: true` remains the full rebuild.
+
 **Complete content, never a slice:**
 
 `webfetch` returns the whole page. No parameter limits or truncates the result. This is the design.
@@ -132,6 +134,8 @@ A tool that truncates the page removes this choice and hides that it did.
 - `WEBFETCH_CACHE_TTL_DAYS`: Required when the webfetch cache is enabled.
   Set it to a positive integer.
 
+- `WEBFETCH_PDF_MAX_BYTES`: Shared decoded-response byte cap for generic HTTP/text/PDF fetches, default `10485760` (10 MiB). Responses whose decoded bytes exceed the cap are aborted and fail without caching or returning a partial extract. Reuses the #49 configured PDF size policy name/default.
+
 - `WIKIPEDIA_API_USER_AGENT`: Optionally overrides the User-Agent sent to the Wikipedia API (default `opencode-improved-webfetch/1.0 (plugin)`).
 
 - `WEBFETCH_ARXIV_LIBRARY_DIR`: Overrides the default artifact root at `~/.cache/opencode-arxiv-library`
@@ -164,12 +168,14 @@ In debug mode the same behavior is exposed as `websearch_debug`.
 - `domains?`: (string array) Restricts the query with an OR of `site:` clauses.
 
 The output shows the returned rows and their positions only; SearxNG reports no total hit count, and the tool prints none.
+When the SearxNG response reports unresponsive engines, the output includes an untrusted upstream search-health list and any engine `CAPTCHA` status.
+That status does not provide the interactive challenge or handle it; search coverage may be incomplete and the operator must handle any CAPTCHA.
 
 ## Dependencies
 
-- **Runtime**: Bun, `@opencode-ai/plugin`, `js-tiktoken`, `zod`
+- **Runtime**: Bun, `@opencode-ai/plugin`, `js-tiktoken`, `zod`, `saxes`, `yaml`
 
-- **Commands**: `gh`, `w3m`, `curl`
+- **Commands**: `gh`, `w3m`, `curl` (generic HTTP transport uses curl structured write-out fields supported since curl 7.84.0; observed deployment hosts use curl 8.5.0 and repository CI uses unpinned `ubuntu-latest` system curl; curl preserves existing proxy/no-proxy behavior)
 
 - **Handlers**: `yt-dlp`, `uvx`, Arctic Shift API (for Reddit)
 

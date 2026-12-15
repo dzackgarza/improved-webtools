@@ -52,6 +52,7 @@ Fetches the text content of a URL.
 
 - `url`: (string) The target URL.
 - `overwrite_cache?`: (boolean, default false) Fetch and replace the stored response instead of reusing it.
+- `repair_metadata?`: (boolean, default false) For arXiv library URLs only, repair repairable missing, malformed or schema-invalid metadata from Atom while preserving existing PDF/source/converted artifacts; full refresh remains `overwrite_cache: true`.
 
 ### `websearch`
 

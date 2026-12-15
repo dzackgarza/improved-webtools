@@ -1,5 +1,7 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { SaxesParser, type SaxesTagNS } from "saxes";
+import { parseDocument, stringify, type Document } from "yaml";
 import { z } from "zod";
 
 import {
@@ -13,6 +15,9 @@ import {
 export const ARXIV_DOMAINS = ["arxiv.org", "www.arxiv.org"] as const;
 
 const ARXIV_ID_PATTERN = /^(?:[a-z.-]+\/\d{7}|\d{4}\.\d{4,5})$/i;
+const ATOM_NAMESPACE = "http://www.w3.org/2005/Atom";
+const ARXIV_NAMESPACE = "http://arxiv.org/schemas/atom";
+const CURRENT_PARSER_PROVENANCE = "saxes-yaml-v1";
 
 const ARXIV_RATE_EXCEEDED = [
   "arXiv API case: `429 Rate exceeded`.",
@@ -114,9 +119,11 @@ type ArxivLibraryArtifacts = {
   pdfPath: string;
   sourceArchivePath: string;
   sourceDir: string;
-  markdownPath?: string;
-  htmlPath?: string;
+  markdownPath: string;
+  htmlPath: string;
 };
+
+type ArxivCacheMode = WebFetchCacheMode | "metadata-repair";
 
 type FetchImpl = typeof fetch;
 
@@ -126,149 +133,206 @@ type FetchArxivLibraryContentInput = {
   fetchImpl?: FetchImpl;
   runCommand?: RunCommand;
   now?: Date;
-  cacheMode: WebFetchCacheMode;
+  cacheMode: ArxivCacheMode;
 };
 
-type ArxivLibraryStatus = "built" | "hit" | "refreshed";
-type ArxivStoredRecord = {
-  metadata: ArxivMetadata;
-  markdownPath?: string;
-  htmlPath?: string;
-  processedAt: string;
-  lastAccessedAt: string;
-  processingNotes: string[];
-};
+type ArxivLibraryStatus = "built" | "hit" | "refreshed" | "repaired";
 
-function xmlEntityDecode(text: string): string {
-  return text
-    .replaceAll("&amp;", "&")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#39;", "'")
-    .replaceAll("&apos;", "'");
+const arxivPersistedRecordSchema = z
+  .object({
+    arxiv_id: z.string(),
+    title: z.string(),
+    authors: z.array(z.string()),
+    abstract: z.string(),
+    categories: z.array(z.string()),
+    primary_category: z.string(),
+    published_date: z.string(),
+    updated_date: z.string(),
+    doi: z.string(),
+    journal_ref: z.string(),
+    abstract_url: z.string(),
+    pdf_url: z.string(),
+    source_url: z.string(),
+    artifact_dir: z.string(),
+    pdf_path: z.string(),
+    source_archive_path: z.string(),
+    source_dir: z.string(),
+    bibtex_path: z.string(),
+    summary_path: z.string(),
+    metadata_path: z.string(),
+    markdown_path: z.string(),
+    html_path: z.string(),
+    pdf_size_bytes: z.number(),
+    source_size_bytes: z.number(),
+    cache_status: z.enum(["built", "hit", "refreshed", "repaired"]),
+    processed_at: z.string(),
+    last_accessed_at: z.string(),
+    processing_notes: z.array(z.string()),
+    parser_provenance: z.string().optional(),
+  })
+  .loose();
+
+type ArxivPersistedRecord = z.infer<typeof arxivPersistedRecordSchema>;
+
+function atomText(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
 }
 
-function cleanupXmlText(text: string | undefined): string {
-  return xmlEntityDecode((text ?? "").replaceAll(/\s+/g, " ").trim());
-}
-
-function extractEntryXml(feedXml: string): string {
-  const match = feedXml.match(/<entry>([\s\S]*?)<\/entry>/i);
-  return match?.[1] ?? "";
-}
-
-function extractFirstTag(entryXml: string, tagName: string): string {
-  const match = entryXml.match(new RegExp(`<${tagName}[^>]*>([\\s\\S]*?)<\\/${tagName}>`, "i"));
-  return cleanupXmlText(match?.[1]);
-}
-
-function extractAllAuthors(entryXml: string): string[] {
-  return [...entryXml.matchAll(/<author>\s*<name>([\s\S]*?)<\/name>\s*<\/author>/gi)]
-    .map((match) => cleanupXmlText(match[1]))
-    .filter((author) => author.length > 0);
-}
-
-function extractAllCategories(entryXml: string): string[] {
-  return [...entryXml.matchAll(/<category[^>]*term="([^"]+)"/gi)]
-    .map((match) => cleanupXmlText(match[1]))
-    .filter((category) => category.length > 0);
+function tagTerm(tag: SaxesTagNS): string | undefined {
+  const attribute = Object.values(tag.attributes).find((candidate) => candidate.local === "term");
+  return attribute?.value;
 }
 
 function metadataFromApiXml(arxivId: string, feedXml: string): ArxivMetadata {
-  const entryXml = extractEntryXml(feedXml);
-  const categories = extractAllCategories(entryXml);
+  let title = "";
+  let abstractText = "";
+  let primaryCategory = "";
+  let publishedDate = "";
+  let updatedDate = "";
+  let doi = "";
+  let journalRef = "";
+  const authors: string[] = [];
+  const categories: string[] = [];
+  const stack: Array<{ local: string; uri: string }> = [];
+  let inEntry = false;
+  let activeField: string | null = null;
+  let activeLocal = "";
+  let activeUri = "";
+  let textBuffer = "";
+  let pendingAuthorName = "";
+  const parseErrors: Error[] = [];
+
+  const parser = new SaxesParser({ xmlns: true });
+  parser.on("error", (error) => {
+    parseErrors.push(error);
+  });
+  parser.on("opentag", (tag) => {
+    const parent = stack.at(-1);
+    if (!inEntry) {
+      if (tag.local === "entry") {
+        inEntry = true;
+        stack.push({ local: tag.local, uri: tag.uri });
+      }
+      return;
+    }
+    stack.push({ local: tag.local, uri: tag.uri });
+    if (parent?.local === "entry" && tag.uri === ATOM_NAMESPACE) {
+      if (tag.local === "title") {
+        activeField = "title";
+        activeLocal = tag.local;
+        activeUri = tag.uri;
+        textBuffer = "";
+      } else if (tag.local === "summary") {
+        activeField = "abstractText";
+        activeLocal = tag.local;
+        activeUri = tag.uri;
+        textBuffer = "";
+      } else if (tag.local === "published") {
+        activeField = "publishedDate";
+        activeLocal = tag.local;
+        activeUri = tag.uri;
+        textBuffer = "";
+      } else if (tag.local === "updated") {
+        activeField = "updatedDate";
+        activeLocal = tag.local;
+        activeUri = tag.uri;
+        textBuffer = "";
+      } else if (tag.local === "category") {
+        const term = atomText(tagTerm(tag) ?? "");
+        if (term.length > 0) {
+          categories.push(term);
+        }
+      } else if (tag.local === "author") {
+        pendingAuthorName = "";
+      }
+    }
+    if (parent?.local === "author" && tag.uri === ATOM_NAMESPACE && tag.local === "name") {
+      activeField = "authorName";
+      activeLocal = tag.local;
+      activeUri = tag.uri;
+      textBuffer = "";
+    }
+    if (
+      parent?.local === "entry" &&
+      tag.uri === ARXIV_NAMESPACE &&
+      tag.local === "doi"
+    ) {
+      activeField = "doi";
+      activeLocal = tag.local;
+      activeUri = tag.uri;
+      textBuffer = "";
+    }
+    if (
+      parent?.local === "entry" &&
+      tag.uri === ARXIV_NAMESPACE &&
+      tag.local === "journal_ref"
+    ) {
+      activeField = "journalRef";
+      activeLocal = tag.local;
+      activeUri = tag.uri;
+      textBuffer = "";
+    }
+    if (
+      parent?.local === "entry" &&
+      tag.uri === ARXIV_NAMESPACE &&
+      tag.local === "primary_category"
+    ) {
+      primaryCategory = atomText(tagTerm(tag) ?? "");
+    }
+  });
+  parser.on("text", (text) => {
+    if (activeField !== null) {
+      textBuffer += text;
+    }
+  });
+  parser.on("cdata", (text) => {
+    if (activeField !== null) {
+      textBuffer += text;
+    }
+  });
+  parser.on("closetag", (tag) => {
+    stack.pop();
+    if (activeField !== null && tag.local === activeLocal && tag.uri === activeUri) {
+      const value = atomText(textBuffer);
+      if (activeField === "title") title = value;
+      else if (activeField === "abstractText") abstractText = value;
+      else if (activeField === "publishedDate") publishedDate = value;
+      else if (activeField === "updatedDate") updatedDate = value;
+      else if (activeField === "doi") doi = value;
+      else if (activeField === "journalRef") journalRef = value;
+      else if (activeField === "authorName") pendingAuthorName = value;
+      activeField = null;
+      textBuffer = "";
+    }
+    if (inEntry && tag.uri === ATOM_NAMESPACE && tag.local === "author") {
+      if (pendingAuthorName.length > 0) {
+        authors.push(pendingAuthorName);
+      }
+      pendingAuthorName = "";
+    }
+    if (inEntry && tag.uri === ATOM_NAMESPACE && tag.local === "entry") {
+      inEntry = false;
+    }
+  });
+  parser.write(feedXml).close();
+  if (parseErrors.length > 0) {
+    throw new Error(`arXiv Atom parse failed: ${parseErrors[0]!.message}`);
+  }
   return {
     arxivId,
-    title: extractFirstTag(entryXml, "title"),
-    authors: extractAllAuthors(entryXml),
-    abstractText: extractFirstTag(entryXml, "summary"),
+    title,
+    authors,
+    abstractText,
     categories,
-    primaryCategory: categories[0] ?? "",
-    publishedDate: extractFirstTag(entryXml, "published"),
-    updatedDate: extractFirstTag(entryXml, "updated"),
-    doi: extractFirstTag(entryXml, "arxiv:doi"),
-    journalRef: extractFirstTag(entryXml, "arxiv:journal_ref"),
+    primaryCategory,
+    publishedDate,
+    updatedDate,
+    doi,
+    journalRef,
     abstractUrl: `https://arxiv.org/abs/${arxivId}`,
     pdfUrl: `https://arxiv.org/pdf/${arxivId}.pdf`,
     sourceUrl: `https://arxiv.org/e-print/${arxivId}`,
   };
-}
-
-function yamlString(text: string): string {
-  return JSON.stringify(text);
-}
-
-function parseYamlJsonString(label: string, contents: string | undefined): string {
-  if (!contents) return "";
-  const line = contents.split(/\r?\n/g).find((candidate) => candidate.startsWith(`${label}:`));
-  if (line === undefined) {
-    return "";
-  }
-  return z.string().parse(JSON.parse(line.slice(label.length + 1).trim()));
-}
-
-function parseYamlList(label: string, contents: string | undefined): string[] {
-  if (!contents) return [];
-  const lines = contents.split(/\r?\n/g);
-  const startIndex = lines.findIndex((line) => line === `${label}:`);
-  if (startIndex < 0) return [];
-
-  const values: string[] = [];
-  for (const line of lines.slice(startIndex + 1)) {
-    if (!line.startsWith("  ")) break;
-    if (line === "  []" && values.length === 0) {
-      return [];
-    }
-    if (!line.startsWith("  - ")) {
-      throw new Error(`Malformed arXiv cache metadata list: ${label}`);
-    }
-    values.push(z.string().parse(JSON.parse(line.slice(4))));
-  }
-  return values;
-}
-
-async function updateYamlTimestamp(path: string, label: string, value: string): Promise<void> {
-  const existing = await readMaybe(path);
-  if (!existing) return;
-  const line = `${label}: ${yamlString(value)}`;
-  const next = existing.match(new RegExp(`^${label}:\\s+.*$`, "m"))
-    ? existing.replace(new RegExp(`^${label}:\\s+.*$`, "m"), line)
-    : `${existing.trimEnd()}\n${line}\n`;
-  await writeFile(path, next);
-}
-
-function parseStoredArxivRecord(arxivId: string, contents: string | undefined): ArxivStoredRecord {
-  return {
-    metadata: {
-      arxivId,
-      title: parseYamlJsonString("title", contents),
-      authors: parseYamlList("authors", contents),
-      abstractText: parseYamlJsonString("abstract", contents),
-      categories: parseYamlList("categories", contents),
-      primaryCategory: parseYamlJsonString("primary_category", contents),
-      publishedDate: parseYamlJsonString("published_date", contents),
-      updatedDate: parseYamlJsonString("updated_date", contents),
-      doi: parseYamlJsonString("doi", contents),
-      journalRef: parseYamlJsonString("journal_ref", contents),
-      abstractUrl:
-        parseYamlJsonString("abstract_url", contents) || `https://arxiv.org/abs/${arxivId}`,
-      pdfUrl: parseYamlJsonString("pdf_url", contents) || `https://arxiv.org/pdf/${arxivId}.pdf`,
-      sourceUrl:
-        parseYamlJsonString("source_url", contents) || `https://arxiv.org/e-print/${arxivId}`,
-    },
-    markdownPath: parseYamlJsonString("markdown_path", contents) || undefined,
-    htmlPath: parseYamlJsonString("html_path", contents) || undefined,
-    processedAt: parseYamlJsonString("processed_at", contents),
-    lastAccessedAt: parseYamlJsonString("last_accessed_at", contents),
-    processingNotes: parseYamlList("processing_notes", contents),
-  };
-}
-
-function yamlList(values: string[], indent = 0): string[] {
-  const prefix = " ".repeat(indent);
-  if (values.length === 0) return [`${prefix}[]`];
-  return values.map((value) => `${prefix}- ${yamlString(value)}`);
 }
 
 function isMissingFile(error: unknown): boolean {
@@ -296,6 +360,129 @@ async function readMaybe(path: string): Promise<string | undefined> {
     }
     throw error;
   }
+}
+
+async function statSize(path: string): Promise<number> {
+  return (await stat(path)).size;
+}
+
+type ArxivMetadataErrorCode =
+  | "malformed-yaml"
+  | "schema-invalid"
+  | "repair-artifacts-missing";
+
+class ArxivMetadataError extends Error {
+  constructor(
+    readonly code: ArxivMetadataErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ArxivMetadataError";
+  }
+}
+
+type MetadataParseOutcome =
+  | { kind: "valid"; document: Document; record: ArxivPersistedRecord }
+  | { kind: "malformed-yaml"; message: string }
+  | { kind: "schema-invalid"; document: Document };
+
+function parseMetadataOutcome(contents: string): MetadataParseOutcome {
+  const document = parseDocument(contents);
+  if (document.errors.length > 0) {
+    return {
+      kind: "malformed-yaml",
+      message: document.errors[0]?.message ?? "Invalid arXiv cache metadata YAML",
+    };
+  }
+  const parsed = arxivPersistedRecordSchema.safeParse(document.toJS());
+  if (!parsed.success) {
+    return { kind: "schema-invalid", document };
+  }
+  return { kind: "valid", document, record: parsed.data };
+}
+
+function serializeDocument(document: Document): string {
+  return document.toString({ lineWidth: 0 });
+}
+
+function serializeRecord(record: ArxivPersistedRecord): string {
+  return stringify(record, {
+    defaultStringType: "QUOTE_DOUBLE",
+    defaultKeyType: "PLAIN",
+    lineWidth: 0,
+  });
+}
+
+function setRecordFields(document: Document, record: ArxivPersistedRecord): void {
+  for (const key of Object.keys(arxivPersistedRecordSchema.shape) as Array<
+    keyof ArxivPersistedRecord
+  >) {
+    document.set(key, record[key]);
+  }
+}
+
+function metadataFromRecord(record: ArxivPersistedRecord): ArxivMetadata {
+  return {
+    arxivId: record.arxiv_id,
+    title: record.title,
+    authors: record.authors,
+    abstractText: record.abstract,
+    categories: record.categories,
+    primaryCategory: record.primary_category,
+    publishedDate: record.published_date,
+    updatedDate: record.updated_date,
+    doi: record.doi,
+    journalRef: record.journal_ref,
+    abstractUrl: record.abstract_url || `https://arxiv.org/abs/${record.arxiv_id}`,
+    pdfUrl: record.pdf_url || `https://arxiv.org/pdf/${record.arxiv_id}.pdf`,
+    sourceUrl: record.source_url || `https://arxiv.org/e-print/${record.arxiv_id}`,
+  };
+}
+
+function buildPersistedRecord(input: {
+  metadata: ArxivMetadata;
+  artifacts: ArxivLibraryArtifacts;
+  pdfSizeBytes: number;
+  sourceSizeBytes: number;
+  cacheStatus: ArxivLibraryStatus;
+  processedAt: string;
+  lastAccessedAt: string;
+  processingNotes: string[];
+  markdownPath?: string;
+  htmlPath?: string;
+}): ArxivPersistedRecord {
+  const { metadata, artifacts } = input;
+  return {
+    arxiv_id: metadata.arxivId,
+    title: metadata.title,
+    authors: metadata.authors,
+    abstract: metadata.abstractText,
+    categories: metadata.categories,
+    primary_category: metadata.primaryCategory,
+    published_date: metadata.publishedDate,
+    updated_date: metadata.updatedDate,
+    doi: metadata.doi,
+    journal_ref: metadata.journalRef,
+    abstract_url: metadata.abstractUrl,
+    pdf_url: metadata.pdfUrl,
+    source_url: metadata.sourceUrl,
+    artifact_dir: artifacts.paperDir,
+    pdf_path: artifacts.pdfPath,
+    source_archive_path: artifacts.sourceArchivePath,
+    source_dir: artifacts.sourceDir,
+    bibtex_path: artifacts.bibtexPath,
+    summary_path: artifacts.summaryPath,
+    metadata_path: artifacts.metadataPath,
+    markdown_path: input.markdownPath ?? "",
+    html_path: input.htmlPath ?? "",
+    pdf_size_bytes: input.pdfSizeBytes,
+    source_size_bytes: input.sourceSizeBytes,
+    cache_status: input.cacheStatus,
+    processed_at: input.processedAt,
+    last_accessed_at: input.lastAccessedAt,
+    processing_notes: input.processingNotes,
+    parser_provenance: CURRENT_PARSER_PROVENANCE,
+  };
 }
 
 async function collectTexFiles(root: string): Promise<string[]> {
@@ -362,14 +549,17 @@ async function ensureDir(path: string): Promise<void> {
 
 function buildArtifacts(libraryDir: string, arxivId: string): ArxivLibraryArtifacts {
   const paperDir = join(libraryDir, arxivId);
+  const artifactName = basename(arxivId);
   return {
     paperDir,
     metadataPath: join(paperDir, "metadata.yaml"),
     summaryPath: join(paperDir, "SUMMARY.md"),
-    bibtexPath: join(paperDir, `${basename(arxivId)}.bib`),
-    pdfPath: join(paperDir, `${basename(arxivId)}.pdf`),
-    sourceArchivePath: join(paperDir, `${basename(arxivId)}_source.tar.gz`),
+    bibtexPath: join(paperDir, `${artifactName}.bib`),
+    pdfPath: join(paperDir, `${artifactName}.pdf`),
+    sourceArchivePath: join(paperDir, `${artifactName}_source.tar.gz`),
     sourceDir: join(paperDir, "source"),
+    markdownPath: join(paperDir, `${artifactName}.md`),
+    htmlPath: join(paperDir, `${artifactName}.html`),
   };
 }
 
@@ -492,7 +682,8 @@ async function maybeConvertTex(
   return result.exitCode === 0 && (await fileExists(outputPath));
 }
 
-function buildBibtex(metadata: ArxivMetadata): string {
+function buildBibtex(record: ArxivPersistedRecord): string {
+  const metadata = metadataFromRecord(record);
   const firstAuthor = metadata.authors[0]?.split(/\s+/).at(-1) ?? "arxiv";
   const year = metadata.publishedDate.slice(0, 4) || "n.d.";
   const citeKey =
@@ -522,64 +713,12 @@ function buildBibtex(metadata: ArxivMetadata): string {
   return lines.join("\n");
 }
 
-function buildMetadataYaml(input: {
-  metadata: ArxivMetadata;
-  artifacts: ArxivLibraryArtifacts;
-  pdfSizeBytes?: number;
-  sourceSizeBytes?: number;
-  cacheStatus: ArxivLibraryStatus;
-  processedAt: string;
-  lastAccessedAt: string;
-  processingNotes: string[];
-  markdownPath?: string;
-  htmlPath?: string;
-}): string {
-  const { metadata, artifacts } = input;
-  const lines = [
-    `arxiv_id: ${yamlString(metadata.arxivId)}`,
-    `title: ${yamlString(metadata.title)}`,
-    "authors:",
-    ...yamlList(metadata.authors, 2),
-    `abstract: ${yamlString(metadata.abstractText)}`,
-    "categories:",
-    ...yamlList(metadata.categories, 2),
-    `primary_category: ${yamlString(metadata.primaryCategory)}`,
-    `published_date: ${yamlString(metadata.publishedDate)}`,
-    `updated_date: ${yamlString(metadata.updatedDate)}`,
-    `doi: ${yamlString(metadata.doi)}`,
-    `journal_ref: ${yamlString(metadata.journalRef)}`,
-    `abstract_url: ${yamlString(metadata.abstractUrl)}`,
-    `pdf_url: ${yamlString(metadata.pdfUrl)}`,
-    `source_url: ${yamlString(metadata.sourceUrl)}`,
-    `artifact_dir: ${yamlString(artifacts.paperDir)}`,
-    `pdf_path: ${yamlString(artifacts.pdfPath)}`,
-    `source_archive_path: ${yamlString(artifacts.sourceArchivePath)}`,
-    `source_dir: ${yamlString(artifacts.sourceDir)}`,
-    `bibtex_path: ${yamlString(artifacts.bibtexPath)}`,
-    `summary_path: ${yamlString(artifacts.summaryPath)}`,
-    `metadata_path: ${yamlString(artifacts.metadataPath)}`,
-    `markdown_path: ${yamlString(input.markdownPath ?? "")}`,
-    `html_path: ${yamlString(input.htmlPath ?? "")}`,
-    `pdf_size_bytes: ${input.pdfSizeBytes ?? 0}`,
-    `source_size_bytes: ${input.sourceSizeBytes ?? 0}`,
-    `cache_status: ${yamlString(input.cacheStatus)}`,
-    `processed_at: ${yamlString(input.processedAt)}`,
-    `last_accessed_at: ${yamlString(input.lastAccessedAt)}`,
-    "processing_notes:",
-    ...yamlList(input.processingNotes, 2),
-  ];
-  return `${lines.join("\n")}\n`;
-}
-
 function buildSummaryMarkdown(input: {
-  metadata: ArxivMetadata;
+  record: ArxivPersistedRecord;
   artifacts: ArxivLibraryArtifacts;
-  cacheStatus: ArxivLibraryStatus;
-  lastAccessedAt: string;
-  markdownPath?: string;
-  htmlPath?: string;
 }): string {
-  const { metadata, artifacts } = input;
+  const { record, artifacts } = input;
+  const metadata = metadataFromRecord(record);
   const artifactLines = [
     `- PDF: \`${artifacts.pdfPath}\``,
     `- Source archive: \`${artifacts.sourceArchivePath}\``,
@@ -588,15 +727,15 @@ function buildSummaryMarkdown(input: {
     `- Metadata: \`${artifacts.metadataPath}\``,
     `- Summary: \`${artifacts.summaryPath}\``,
   ];
-  if (input.markdownPath) artifactLines.push(`- Markdown: \`${input.markdownPath}\``);
-  if (input.htmlPath) artifactLines.push(`- HTML: \`${input.htmlPath}\``);
+  if (record.markdown_path) artifactLines.push(`- Markdown: \`${record.markdown_path}\``);
+  if (record.html_path) artifactLines.push(`- HTML: \`${record.html_path}\``);
 
   return [
     `# ${metadata.title || metadata.arxivId}`,
     "",
     `- ArXiv ID: \`${metadata.arxivId}\``,
-    `- Cache status: ${input.cacheStatus}`,
-    `- Last accessed: ${input.lastAccessedAt}`,
+    `- Cache status: ${record.cache_status}`,
+    `- Last accessed: ${record.last_accessed_at}`,
     metadata.authors.length > 0 ? `- Authors: ${metadata.authors.join(", ")}` : "",
     metadata.primaryCategory ? `- Primary category: ${metadata.primaryCategory}` : "",
     metadata.publishedDate ? `- Published: ${metadata.publishedDate}` : "",
@@ -613,16 +752,78 @@ function buildSummaryMarkdown(input: {
     .join("\n");
 }
 
+async function existsConversionPath(path: string): Promise<string | undefined> {
+  return (await fileExists(path)) ? path : undefined;
+}
+
+async function repairMetadataFromAtom(input: {
+  arxivId: string;
+  artifacts: ArxivLibraryArtifacts;
+  fetchImpl: FetchImpl;
+  now: Date;
+  existingRecord?: ArxivPersistedRecord;
+  existingDocument?: Document;
+}): Promise<ArxivPersistedRecord> {
+  const { arxivId, artifacts, fetchImpl, now, existingRecord, existingDocument } = input;
+  const pdfExists = await fileExists(artifacts.pdfPath);
+  const sourceExists = await fileExists(artifacts.sourceArchivePath);
+  if (!pdfExists || !sourceExists) {
+    throw new ArxivMetadataError(
+      "repair-artifacts-missing",
+      "arXiv metadata repair requires existing PDF and source artifacts; use overwrite_cache: true for a full refresh.",
+    );
+  }
+  const apiXml = await fetchTextOrThrow(
+    fetchImpl,
+    `https://export.arxiv.org/api/query?id_list=${encodeURIComponent(arxivId)}&max_results=1`,
+  );
+  const metadata = metadataFromApiXml(arxivId, apiXml);
+  const pdfSizeBytes = await statSize(artifacts.pdfPath);
+  const sourceSizeBytes = await statSize(artifacts.sourceArchivePath);
+  const markdownPath =
+    (await existsConversionPath(existingRecord?.markdown_path || artifacts.markdownPath)) ??
+    (await existsConversionPath(artifacts.markdownPath));
+  const htmlPath =
+    (await existsConversionPath(existingRecord?.html_path || artifacts.htmlPath)) ??
+    (await existsConversionPath(artifacts.htmlPath));
+  const processedAt = existingRecord?.processed_at || now.toISOString();
+  const processingNotes = [
+    ...(existingRecord?.processing_notes ?? []),
+    "Metadata repaired from arXiv API",
+  ];
+  const record = buildPersistedRecord({
+    metadata,
+    artifacts,
+    pdfSizeBytes,
+    sourceSizeBytes,
+    cacheStatus: "repaired",
+    processedAt,
+    lastAccessedAt: now.toISOString(),
+    processingNotes,
+    markdownPath,
+    htmlPath,
+  });
+  if (existingDocument !== undefined) {
+    setRecordFields(existingDocument, record);
+    await writeFile(artifacts.metadataPath, serializeDocument(existingDocument));
+  } else {
+    await writeFile(artifacts.metadataPath, serializeRecord(record));
+  }
+  await writeFile(artifacts.bibtexPath, buildBibtex(record));
+  await writeFile(artifacts.summaryPath, buildSummaryMarkdown({ record, artifacts }));
+  return record;
+}
+
 async function ensureArxivArtifacts(input: {
   arxivId: string;
   artifacts: ArxivLibraryArtifacts;
   fetchImpl: FetchImpl;
   runCommand: RunCommand;
   now: Date;
-  cacheMode: WebFetchCacheMode;
+  cacheMode: ArxivCacheMode;
 }): Promise<{
   cacheStatus: ArxivLibraryStatus;
-  record: ArxivStoredRecord;
+  record: ArxivPersistedRecord;
 }> {
   const { arxivId, artifacts, fetchImpl, runCommand, now, cacheMode } = input;
   if (cacheMode === "refresh") {
@@ -630,21 +831,82 @@ async function ensureArxivArtifacts(input: {
   }
   await ensureDir(artifacts.paperDir);
 
-  const alreadyCached =
-    (await fileExists(artifacts.metadataPath)) &&
-    (await fileExists(artifacts.summaryPath)) &&
-    (await fileExists(artifacts.pdfPath));
+  const metadataExists = await fileExists(artifacts.metadataPath);
+  const summaryExists = await fileExists(artifacts.summaryPath);
+  const pdfExists = await fileExists(artifacts.pdfPath);
+  const alreadyCached = metadataExists && summaryExists && pdfExists;
 
-  if (alreadyCached && cacheMode === "default") {
-    const record = parseStoredArxivRecord(arxivId, await readFile(artifacts.metadataPath, "utf8"));
-    await updateYamlTimestamp(artifacts.metadataPath, "last_accessed_at", now.toISOString());
-    return {
-      cacheStatus: "hit",
-      record: {
-        ...record,
-        lastAccessedAt: now.toISOString(),
-      },
-    };
+  let parsedOutcome: MetadataParseOutcome | undefined;
+  if (metadataExists) {
+    const existingContents = await readFile(artifacts.metadataPath, "utf8");
+    parsedOutcome = parseMetadataOutcome(existingContents);
+  }
+  const parsedDocument = parsedOutcome?.kind === "valid" || parsedOutcome?.kind === "schema-invalid"
+    ? parsedOutcome.document
+    : undefined;
+  const parsedRecord = parsedOutcome?.kind === "valid" ? parsedOutcome.record : undefined;
+
+  switch (cacheMode) {
+    case "metadata-repair": {
+      if (parsedRecord?.parser_provenance === CURRENT_PARSER_PROVENANCE && parsedDocument) {
+        const nowIso = now.toISOString();
+        parsedDocument.set("last_accessed_at", nowIso);
+        await writeFile(artifacts.metadataPath, serializeDocument(parsedDocument));
+        return {
+          cacheStatus: "hit",
+          record: { ...parsedRecord, last_accessed_at: nowIso },
+        };
+      }
+      const record = await repairMetadataFromAtom({
+        arxivId,
+        artifacts,
+        fetchImpl,
+        now,
+        existingRecord: parsedRecord,
+        existingDocument: parsedDocument,
+      });
+      return { cacheStatus: "repaired", record };
+    }
+    case "default": {
+      if (alreadyCached) {
+        if (parsedOutcome?.kind === "malformed-yaml") {
+          throw new ArxivMetadataError(
+            "malformed-yaml",
+            `Invalid arXiv cache metadata YAML: ${parsedOutcome.message}`,
+          );
+        }
+        if (parsedOutcome?.kind !== "valid") {
+          throw new ArxivMetadataError(
+            "schema-invalid",
+            "Invalid arXiv cache metadata schema.",
+          );
+        }
+        if (parsedOutcome.record.parser_provenance !== CURRENT_PARSER_PROVENANCE) {
+          const record = await repairMetadataFromAtom({
+            arxivId,
+            artifacts,
+            fetchImpl,
+            now,
+            existingRecord: parsedOutcome.record,
+            existingDocument: parsedOutcome.document,
+          });
+          return { cacheStatus: "repaired", record };
+        }
+        const nowIso = now.toISOString();
+        parsedOutcome.document.set("last_accessed_at", nowIso);
+        await writeFile(
+          artifacts.metadataPath,
+          serializeDocument(parsedOutcome.document),
+        );
+        return {
+          cacheStatus: "hit",
+          record: { ...parsedOutcome.record, last_accessed_at: nowIso },
+        };
+      }
+      break;
+    }
+    case "refresh":
+      break;
   }
 
   const apiXml = await fetchTextOrThrow(
@@ -676,14 +938,12 @@ async function ensureArxivArtifacts(input: {
   let htmlPath: string | undefined;
   const mainTexPath = await findMainTexFile(artifacts.sourceDir);
   if (mainTexPath) {
-    const candidateMarkdownPath = join(artifacts.paperDir, `${basename(arxivId)}.md`);
-    const candidateHtmlPath = join(artifacts.paperDir, `${basename(arxivId)}.html`);
-    if (await maybeConvertTex(mainTexPath, candidateMarkdownPath, "markdown", runCommand)) {
-      markdownPath = candidateMarkdownPath;
+    if (await maybeConvertTex(mainTexPath, artifacts.markdownPath, "markdown", runCommand)) {
+      markdownPath = artifacts.markdownPath;
       processingNotes.push("Pandoc markdown conversion completed");
     }
-    if (await maybeConvertTex(mainTexPath, candidateHtmlPath, "html", runCommand)) {
-      htmlPath = candidateHtmlPath;
+    if (await maybeConvertTex(mainTexPath, artifacts.htmlPath, "html", runCommand)) {
+      htmlPath = artifacts.htmlPath;
       processingNotes.push("Pandoc HTML conversion completed");
     }
   }
@@ -691,53 +951,32 @@ async function ensureArxivArtifacts(input: {
     processingNotes.push("No main LaTeX file found in extracted source");
   }
 
-  await writeFile(artifacts.bibtexPath, buildBibtex(metadata));
-  await writeFile(
-    artifacts.metadataPath,
-    buildMetadataYaml({
-      metadata,
-      artifacts,
-      pdfSizeBytes: pdfBytes.byteLength,
-      sourceSizeBytes: sourceBytes.byteLength,
-      cacheStatus: cacheMode === "refresh" ? "refreshed" : "built",
-      processedAt: now.toISOString(),
-      lastAccessedAt: now.toISOString(),
-      processingNotes,
-      markdownPath,
-      htmlPath,
-    }),
-  );
-  await writeFile(
-    artifacts.summaryPath,
-    buildSummaryMarkdown({
-      metadata,
-      artifacts,
-      cacheStatus: cacheMode === "refresh" ? "refreshed" : "built",
-      lastAccessedAt: now.toISOString(),
-      markdownPath,
-      htmlPath,
-    }),
-  );
+  const cacheStatus: ArxivLibraryStatus = cacheMode === "refresh" ? "refreshed" : "built";
+  const record = buildPersistedRecord({
+    metadata,
+    artifacts,
+    pdfSizeBytes: pdfBytes.byteLength,
+    sourceSizeBytes: sourceBytes.byteLength,
+    cacheStatus,
+    processedAt: now.toISOString(),
+    lastAccessedAt: now.toISOString(),
+    processingNotes,
+    markdownPath,
+    htmlPath,
+  });
+  await writeFile(artifacts.bibtexPath, buildBibtex(record));
+  await writeFile(artifacts.metadataPath, serializeRecord(record));
+  await writeFile(artifacts.summaryPath, buildSummaryMarkdown({ record, artifacts }));
 
-  return {
-    cacheStatus: cacheMode === "refresh" ? "refreshed" : "built",
-    record: {
-      metadata,
-      markdownPath,
-      htmlPath,
-      processedAt: now.toISOString(),
-      lastAccessedAt: now.toISOString(),
-      processingNotes,
-    },
-  };
+  return { cacheStatus, record };
 }
 
 function formatArxivLibraryOutput(input: {
   cacheStatus: ArxivLibraryStatus;
   artifacts: ArxivLibraryArtifacts;
-  record: ArxivStoredRecord;
+  record: ArxivPersistedRecord;
 }): string {
-  const { metadata } = input.record;
+  const metadata = metadataFromRecord(input.record);
   const summary = [
     `Local arXiv library status: ${input.cacheStatus}`,
     `ArXiv ID: ${metadata.arxivId}`,
@@ -748,8 +987,8 @@ function formatArxivLibraryOutput(input: {
     `Updated: ${metadata.updatedDate || "(unavailable)"}`,
     `DOI: ${metadata.doi || "(unavailable)"}`,
     `Journal reference: ${metadata.journalRef || "(unavailable)"}`,
-    `Processed at: ${input.record.processedAt || "(unavailable)"}`,
-    `Last accessed: ${input.record.lastAccessedAt || "(unavailable)"}`,
+    `Processed at: ${input.record.processed_at || "(unavailable)"}`,
+    `Last accessed: ${input.record.last_accessed_at || "(unavailable)"}`,
     `Artifact directory: ${input.artifacts.paperDir}`,
     `Summary file: ${input.artifacts.summaryPath}`,
     `Metadata file: ${input.artifacts.metadataPath}`,
@@ -757,12 +996,12 @@ function formatArxivLibraryOutput(input: {
     `Source archive file: ${input.artifacts.sourceArchivePath}`,
     `Source directory: ${input.artifacts.sourceDir}`,
     `BibTeX file: ${input.artifacts.bibtexPath}`,
-    `Markdown file: ${input.record.markdownPath ?? "(not generated)"}`,
-    `HTML file: ${input.record.htmlPath ?? "(not generated)"}`,
+    `Markdown file: ${input.record.markdown_path || "(not generated)"}`,
+    `HTML file: ${input.record.html_path || "(not generated)"}`,
   ];
-  if (input.record.processingNotes.length > 0) {
+  if (input.record.processing_notes.length > 0) {
     summary.push("Processing notes:");
-    for (const note of input.record.processingNotes) {
+    for (const note of input.record.processing_notes) {
       summary.push(`- ${note}`);
     }
   }
@@ -805,6 +1044,7 @@ export async function fetchArxivLibraryContent(
     }),
   };
 }
+
 function resolveArxivLibraryDir(override?: string): string {
   return (
     override ??

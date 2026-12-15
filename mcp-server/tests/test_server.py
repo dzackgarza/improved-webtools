@@ -31,9 +31,11 @@ class TestListTools:
         """Verify expected tools are exposed."""
         tools = await mcp_client.list_tools()
         tool_names = [t.name for t in tools]
+        webfetch = next(tool for tool in tools if tool.name == "webfetch")
 
         assert "webfetch" in tool_names
         assert "websearch" in tool_names
+        assert "repair_metadata" in webfetch.inputSchema.get("properties", {})
 
 
 class TestWebFetch:
@@ -55,7 +57,9 @@ class TestWebFetch:
             arguments={"url": "https://example.com"},
         )
         assert result is not None
-        assert "[improved-webtools diagnostic] ID: improved-webtools/webfetch" in str(result)
+        assert "[improved-webtools diagnostic] ID: improved-webtools/webfetch" in str(
+            result
+        )
         assert "https://github.com/dzackgarza/improved-webtools/issues" in str(result)
 
 
@@ -69,7 +73,9 @@ class TestWebSearch:
             arguments={"query": "test", "num_results": 3},
         )
         assert result is not None
-        assert "[improved-webtools diagnostic] ID: improved-webtools/websearch" in str(result)
+        assert "[improved-webtools diagnostic] ID: improved-webtools/websearch" in str(
+            result
+        )
         assert "https://github.com/dzackgarza/improved-webtools/issues" in str(result)
 
     @pytest.mark.parametrize(
@@ -101,7 +107,9 @@ def install_source(tmp_path, build_args):
     runtime = project / "_improved_webtools_runtime"
     if build_args is None:
         git = shutil.which("git")
-        assert git is not None, "Git is required for the Git-subdirectory installation test"
+        assert git is not None, (
+            "Git is required for the Git-subdirectory installation test"
+        )
         revision = subprocess.check_output(
             [git, "rev-parse", "HEAD"], cwd=project, text=True
         ).strip()
@@ -120,7 +128,9 @@ def install_source(tmp_path, build_args):
         stale.unlink()
     (wheel,) = dist.glob("*.whl")
     with zipfile.ZipFile(wheel) as archive:
-        runtime_entries = {name for name in archive.namelist() if name.startswith(runtime.name + "/")}
+        runtime_entries = {
+            name for name in archive.namelist() if name.startswith(runtime.name + "/")
+        }
     assert runtime_entries == {
         runtime.name + "/run-tool.js",
         runtime.name + "/src/index.js",
@@ -129,7 +139,9 @@ def install_source(tmp_path, build_args):
 
 
 @pytest.mark.parametrize(
-    "build_args", [["--wheel"], [], None], ids=["direct-wheel", "sdist-wheel", "git-subdirectory"]
+    "build_args",
+    [["--wheel"], [], None],
+    ids=["direct-wheel", "sdist-wheel", "git-subdirectory"],
 )
 async def test_webfetch_cache_wire_contract(tmp_path, build_args, install_source):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -173,7 +185,11 @@ async def test_webfetch_cache_wire_contract(tmp_path, build_args, install_source
         args=["--from", install_source, "improved-webtools-mcp"],
         cwd=str(tmp_path),
         env={
-            **({"UV_CACHE_DIR": str(tmp_path / "uv-cache")} if build_args is None else {}),
+            **(
+                {"UV_CACHE_DIR": str(tmp_path / "uv-cache")}
+                if build_args is None
+                else {}
+            ),
             "SEARXNG_INSTANCE_URL": url,
             "WEBFETCH_CACHE_ENABLED": "1",
             "WEBFETCH_CACHE_DIR": str(tmp_path / "cache") if build_args else "cache",

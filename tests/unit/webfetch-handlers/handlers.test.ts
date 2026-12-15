@@ -56,6 +56,7 @@ function arxivLibraryFixture() {
   <author><name>Bob Example</name></author>
   <summary>This article investigates signal estimation in wireless transmission.</summary>
   <category term="eess.SP"/>
+  <arxiv:primary_category term="eess.SP"/>
   <arxiv:doi>10.1234/example</arxiv:doi>
   <arxiv:journal_ref>Example Journal 2025</arxiv:journal_ref>
 </entry>
@@ -713,6 +714,434 @@ describe("webfetch handler modules", () => {
     }
   });
 
+  it("parses namespace-aware Atom fields exactly once into the persisted record and derived outputs", async () => {
+    const libraryDir = (await Bun.$`mktemp -d /tmp/improved-webtools-arxiv-XXXXXX`.text()).trim();
+    const apiXml = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>http://arxiv.org/abs/2401.12345v3</id>
+    <title>A &amp;lt; B &#x3B1;</title>
+    <updated>2025-06-17T20:37:32Z</updated>
+    <published>2024-01-22T19:00:00Z</published>
+    <author><name>Alice Example</name><affiliation>Department of Examples</affiliation></author>
+    <author><name>Bob Example</name></author>
+    <summary>Entity &amp;amp; affiliation fixture.</summary>
+    <category term="math.AG"/>
+    <category term="math.NT"/>
+    <arxiv:primary_category term="math.NT"/>
+    <arxiv:doi>10.1000/entity</arxiv:doi>
+    <arxiv:journal_ref>Journal of Entity Decoding</arxiv:journal_ref>
+  </entry>
+</feed>`;
+    const fetchCalls: string[] = [];
+    const fetchImpl = Object.assign(
+      async (input: string | Request | URL) => {
+        const url = inputUrl(input);
+        fetchCalls.push(url);
+        if (url.includes("/api/query")) {
+          return new Response(apiXml, { status: 200 });
+        }
+        if (url.includes("/pdf/2401.12345.pdf")) {
+          return new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), { status: 200 });
+        }
+        if (url.includes("/e-print/2401.12345")) {
+          return new Response("\\documentclass{article}\nHello.\n", { status: 200 });
+        }
+        return new Response("unexpected", { status: 404, statusText: "Not Found" });
+      },
+      { preconnect: () => {} },
+    );
+    const runCommand = async (args: string[]) => {
+      if (args[0] === "tar") {
+        return { stdoutText: "", stderrText: "not a tar", exitCode: 1 };
+      }
+      return { stdoutText: "", stderrText: "", exitCode: 1 };
+    };
+    try {
+      const result = await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/abs/2401.12345v3"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-04-01T00:00:00Z"),
+      });
+      expect(result.content).toContain("Authors: Alice Example, Bob Example");
+      expect(result.content).toContain("Title: A &lt; B α");
+      expect(result.content).toContain("Primary category: math.NT");
+      expect(result.content).toContain("DOI: 10.1000/entity");
+      expect(result.content).toContain("Journal reference: Journal of Entity Decoding");
+      const paperDir = join(libraryDir, "2401.12345");
+      const metadata = readFileSync(join(paperDir, "metadata.yaml"), "utf8");
+      expect(metadata).toContain('title: "A &lt; B α"');
+      expect(metadata).toContain('primary_category: "math.NT"');
+      expect(metadata).toContain('  - "Alice Example"');
+      expect(metadata).toContain('parser_provenance: "saxes-yaml-v1"');
+      expect(readFileSync(join(paperDir, "SUMMARY.md"), "utf8")).toContain(
+        "- Primary category: math.NT",
+      );
+      const bibtex = readFileSync(join(paperDir, "2401.12345.bib"), "utf8");
+      expect(bibtex).toContain("title = {A &lt; B α}");
+      expect(bibtex).toContain("primaryClass = {math.NT}");
+      expect(bibtex).toContain("doi = {10.1000/entity}");
+
+      fetchCalls.length = 0;
+      const reread = await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/pdf/2401.12345v3.pdf"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-04-02T00:00:00Z"),
+      });
+      expect(reread.content).toContain("Local arXiv library status: hit");
+      expect(reread.content).toContain("Authors: Alice Example, Bob Example");
+      expect(reread.content).toContain("Title: A &lt; B α");
+      expect(reread.content).toContain("Primary category: math.NT");
+      expect(reread.content).toContain("DOI: 10.1000/entity");
+      expect(reread.content).toContain("Journal reference: Journal of Entity Decoding");
+      expect(fetchCalls).toEqual([]);
+      expect(readFileSync(join(paperDir, "metadata.yaml"), "utf8")).toContain(
+        'last_accessed_at: "2026-04-02T00:00:00.000Z"',
+      );
+      expect(readFileSync(join(paperDir, "SUMMARY.md"), "utf8")).toContain(
+        "- Primary category: math.NT",
+      );
+      expect(readFileSync(join(paperDir, "2401.12345.bib"), "utf8")).toContain(
+        "primaryClass = {math.NT}",
+      );
+    } finally {
+      rmSync(libraryDir, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves YAML extensions/comments and repairs legacy metadata without re-downloading artifacts", async () => {
+    const libraryDir = (await Bun.$`mktemp -d /tmp/improved-webtools-arxiv-XXXXXX`.text()).trim();
+    const { fetchCalls, fetchImpl, runCommand } = arxivLibraryFixture();
+    try {
+      await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-04-01T00:00:00Z"),
+      });
+      const paperDir = join(libraryDir, "2401.12345");
+      const metadataPath = join(paperDir, "metadata.yaml");
+      const summaryPath = join(paperDir, "SUMMARY.md");
+      const bibtexPath = join(paperDir, "2401.12345.bib");
+      const pdfPath = join(paperDir, "2401.12345.pdf");
+      const sourcePath = join(paperDir, "2401.12345_source.tar.gz");
+      const markdownPath = join(paperDir, "2401.12345.md");
+      const htmlPath = join(paperDir, "2401.12345.html");
+      const built = readFileSync(metadataPath, "utf8");
+      writeFileSync(metadataPath, `# keep-comment\ncustom_extension: "keep-value"\n${built}`);
+
+      fetchCalls.length = 0;
+      const hit = await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/pdf/2401.12345.pdf"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-04-02T00:00:00Z"),
+      });
+      expect(hit.content).toContain("Local arXiv library status: hit");
+      expect(fetchCalls).toEqual([]);
+      const afterHit = readFileSync(metadataPath, "utf8");
+      expect(afterHit).toContain("# keep-comment");
+      expect(afterHit).toContain('custom_extension: "keep-value"');
+      expect(afterHit).toContain('last_accessed_at: "2026-04-02T00:00:00.000Z"');
+
+      const legacy = afterHit
+        .replace(/^parser_provenance:.*\n/m, "")
+        .replace(/^primary_category:.*$/m, 'primary_category: "math.AG"')
+        .replace(/^title:.*$/m, 'title: "Legacy &amp; Wrong Title"')
+        .replace(
+          /^authors:\n(?:  - .*\n)+/m,
+          'authors:\n  - "Wrong Author"\n',
+        );
+      writeFileSync(metadataPath, legacy);
+      writeFileSync(summaryPath, "stale summary\n");
+      writeFileSync(bibtexPath, "stale bibtex\n");
+      const pdfBefore = readFileSync(pdfPath);
+      const sourceBefore = readFileSync(sourcePath);
+      const markdownBefore = readFileSync(markdownPath);
+      const htmlBefore = readFileSync(htmlPath);
+
+      fetchCalls.length = 0;
+      const repaired = await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-04-03T00:00:00Z"),
+      });
+      expect(repaired.content).toContain("Local arXiv library status: repaired");
+      expect(repaired.content).toContain("Authors: Alice Example, Bob Example");
+      expect(repaired.content).toContain("Primary category: eess.SP");
+      expect(repaired.content).toContain("Title: Distributionally Robust Receive Combining");
+      expect(repaired.content).toContain("DOI: 10.1234/example");
+      expect(repaired.content).toContain("Journal reference: Example Journal 2025");
+      expect(fetchCalls).toHaveLength(1);
+      expect(fetchCalls[0]).toContain("/api/query");
+      const repairedYaml = readFileSync(metadataPath, "utf8");
+      expect(repairedYaml).toContain("# keep-comment");
+      expect(repairedYaml).toContain('custom_extension: "keep-value"');
+      expect(repairedYaml).toContain('primary_category: "eess.SP"');
+      expect(repairedYaml).toContain('title: "Distributionally Robust Receive Combining"');
+      expect(repairedYaml).toContain("  - Alice Example");
+      expect(repairedYaml).toContain("  - Bob Example");
+      expect(repairedYaml).toContain("doi: \"10.1234/example\"");
+      expect(repairedYaml).toContain("journal_ref: \"Example Journal 2025\"");
+      expect(repairedYaml).toContain('parser_provenance: saxes-yaml-v1');
+      const repairedSummary = readFileSync(summaryPath, "utf8");
+      expect(repairedSummary).toContain("- Primary category: eess.SP");
+      expect(repairedSummary).toContain("- Authors: Alice Example, Bob Example");
+      const repairedBibtex = readFileSync(bibtexPath, "utf8");
+      expect(repairedBibtex).toContain("author = {Alice Example and Bob Example}");
+      expect(repairedBibtex).toContain("primaryClass = {eess.SP}");
+      expect(repairedBibtex).toContain("doi = {10.1234/example}");
+      expect(repairedBibtex).toContain("journal = {Example Journal 2025}");
+      expect(readFileSync(pdfPath)).toEqual(pdfBefore);
+      expect(readFileSync(sourcePath)).toEqual(sourceBefore);
+      expect(readFileSync(markdownPath)).toEqual(markdownBefore);
+      expect(readFileSync(htmlPath)).toEqual(htmlBefore);
+
+      fetchCalls.length = 0;
+      const second = await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-04-04T00:00:00Z"),
+      });
+      expect(second.content).toContain("Local arXiv library status: hit");
+      expect(second.content).toContain("Authors: Alice Example, Bob Example");
+      expect(second.content).toContain("Title: Distributionally Robust Receive Combining");
+      expect(second.content).toContain("Primary category: eess.SP");
+      expect(second.content).toContain("DOI: 10.1234/example");
+      expect(second.content).toContain("Journal reference: Example Journal 2025");
+      expect(fetchCalls).toEqual([]);
+
+      writeFileSync(metadataPath, legacy);
+      const legacyBytes = readFileSync(metadataPath);
+      const summaryBefore = readFileSync(summaryPath);
+      const bibtexBefore = readFileSync(bibtexPath);
+      const pdfBeforeOffline = readFileSync(pdfPath);
+      const sourceBeforeOffline = readFileSync(sourcePath);
+      const markdownBeforeOffline = readFileSync(markdownPath);
+      const htmlBeforeOffline = readFileSync(htmlPath);
+      const failingFetchCalls: string[] = [];
+      const failingFetch = Object.assign(
+        async (input: string | Request | URL) => {
+          failingFetchCalls.push(inputUrl(input));
+          throw new Error("offline");
+        },
+        { preconnect: () => {} },
+      );
+      const offlineFailure = await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl: failingFetch,
+        runCommand,
+        now: new Date("2026-04-05T00:00:00Z"),
+      }).then(
+        () => {
+          throw new Error("Legacy metadata repaired without Atom");
+        },
+        (error: unknown) => error,
+      );
+      expect(offlineFailure).toBeInstanceOf(Error);
+      expect(failingFetchCalls).toHaveLength(1);
+      expect(failingFetchCalls[0]).toContain("/api/query");
+      expect(readFileSync(metadataPath)).toEqual(legacyBytes);
+      expect(readFileSync(summaryPath)).toEqual(summaryBefore);
+      expect(readFileSync(bibtexPath)).toEqual(bibtexBefore);
+      expect(readFileSync(pdfPath)).toEqual(pdfBeforeOffline);
+      expect(readFileSync(sourcePath)).toEqual(sourceBeforeOffline);
+      expect(readFileSync(markdownPath)).toEqual(markdownBeforeOffline);
+      expect(readFileSync(htmlPath)).toEqual(htmlBeforeOffline);
+    } finally {
+      rmSync(libraryDir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps default full build when metadata.yaml is missing but accepted artifacts exist", async () => {
+    const libraryDir = (await Bun.$`mktemp -d /tmp/improved-webtools-arxiv-XXXXXX`.text()).trim();
+    const { fetchCalls, fetchImpl, runCommand } = arxivLibraryFixture();
+    try {
+      await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-04-01T00:00:00Z"),
+      });
+      const paperDir = join(libraryDir, "2401.12345");
+      const metadataPath = join(paperDir, "metadata.yaml");
+      rmSync(metadataPath);
+      fetchCalls.length = 0;
+      const rebuilt = await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-04-02T00:00:00Z"),
+      });
+      expect(rebuilt.content).toContain("Local arXiv library status: built");
+      expect(fetchCalls.some((url) => url.includes("/api/query"))).toBe(true);
+      expect(fetchCalls.some((url) => url.includes("/pdf/"))).toBe(true);
+      expect(fetchCalls.some((url) => url.includes("/e-print/"))).toBe(true);
+      expect(readFileSync(metadataPath, "utf8")).toContain('cache_status: "built"');
+    } finally {
+      rmSync(libraryDir, { recursive: true, force: true });
+    }
+  });
+
+  it("repairs missing, malformed and schema-invalid metadata only with metadata-repair mode", async () => {
+    const libraryDir = (await Bun.$`mktemp -d /tmp/improved-webtools-arxiv-XXXXXX`.text()).trim();
+    const { fetchCalls, fetchImpl, runCommand } = arxivLibraryFixture();
+    try {
+      await fetchArxivLibraryContent({
+        cacheMode: "default",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-04-01T00:00:00Z"),
+      });
+      const paperDir = join(libraryDir, "2401.12345");
+      const metadataPath = join(paperDir, "metadata.yaml");
+      const pdfPath = join(paperDir, "2401.12345.pdf");
+      const sourcePath = join(paperDir, "2401.12345_source.tar.gz");
+      const pdfBefore = readFileSync(pdfPath);
+      const sourceBefore = readFileSync(sourcePath);
+
+      rmSync(metadataPath);
+      fetchCalls.length = 0;
+      const repairedMissing = await fetchArxivLibraryContent({
+        cacheMode: "metadata-repair",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-04-02T00:00:00Z"),
+      });
+      expect(repairedMissing.content).toContain("Local arXiv library status: repaired");
+      expect(repairedMissing.content).toContain("Primary category: eess.SP");
+      expect(fetchCalls).toHaveLength(1);
+      expect(fetchCalls[0]).toContain("/api/query");
+      expect(readFileSync(metadataPath, "utf8")).toContain('parser_provenance: "saxes-yaml-v1"');
+      expect(readFileSync(pdfPath)).toEqual(pdfBefore);
+      expect(readFileSync(sourcePath)).toEqual(sourceBefore);
+
+      const malformed = 'title: "unterminated\n';
+      writeFileSync(metadataPath, malformed);
+      fetchCalls.length = 0;
+      await expect(
+        fetchArxivLibraryContent({
+          cacheMode: "default",
+          url: new URL("https://arxiv.org/abs/2401.12345"),
+          libraryDir,
+          fetchImpl,
+          runCommand,
+          now: new Date("2026-04-03T00:00:00Z"),
+        }),
+      ).rejects.toMatchObject({ code: "malformed-yaml" });
+      expect(fetchCalls).toEqual([]);
+      expect(readFileSync(metadataPath, "utf8")).toBe(malformed);
+
+      fetchCalls.length = 0;
+      const repairedMalformed = await fetchArxivLibraryContent({
+        cacheMode: "metadata-repair",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-04-04T00:00:00Z"),
+      });
+      expect(repairedMalformed.content).toContain("Local arXiv library status: repaired");
+      expect(repairedMalformed.content).toContain("Authors: Alice Example, Bob Example");
+      expect(repairedMalformed.content).toContain("Primary category: eess.SP");
+      expect(fetchCalls).toHaveLength(1);
+      expect(fetchCalls[0]).toContain("/api/query");
+      expect(readFileSync(metadataPath, "utf8")).toContain('parser_provenance: "saxes-yaml-v1"');
+      expect(readFileSync(join(paperDir, "SUMMARY.md"), "utf8")).toContain(
+        "- Primary category: eess.SP",
+      );
+      expect(readFileSync(join(paperDir, "2401.12345.bib"), "utf8")).toContain(
+        "primaryClass = {eess.SP}",
+      );
+      expect(readFileSync(pdfPath)).toEqual(pdfBefore);
+      expect(readFileSync(sourcePath)).toEqual(sourceBefore);
+
+      const schemaInvalid = readFileSync(metadataPath, "utf8").replace(
+        /^  - .*$/m,
+        "  - 42",
+      );
+      writeFileSync(metadataPath, schemaInvalid);
+      fetchCalls.length = 0;
+      const repairedSchemaInvalid = await fetchArxivLibraryContent({
+        cacheMode: "metadata-repair",
+        url: new URL("https://arxiv.org/abs/2401.12345"),
+        libraryDir,
+        fetchImpl,
+        runCommand,
+        now: new Date("2026-04-04T12:00:00Z"),
+      });
+      expect(repairedSchemaInvalid.content).toContain("Local arXiv library status: repaired");
+      expect(repairedSchemaInvalid.content).toContain("Authors: Alice Example, Bob Example");
+      expect(fetchCalls).toHaveLength(1);
+      expect(fetchCalls[0]).toContain("/api/query");
+      expect(readFileSync(metadataPath, "utf8")).toContain("  - Alice Example");
+      expect(readFileSync(pdfPath)).toEqual(pdfBefore);
+      expect(readFileSync(sourcePath)).toEqual(sourceBefore);
+
+      rmSync(metadataPath);
+      mkdirSync(metadataPath);
+      fetchCalls.length = 0;
+      await expect(
+        fetchArxivLibraryContent({
+          cacheMode: "metadata-repair",
+          url: new URL("https://arxiv.org/abs/2401.12345"),
+          libraryDir,
+          fetchImpl,
+          runCommand,
+          now: new Date("2026-04-05T00:00:00Z"),
+        }),
+      ).rejects.toMatchObject({ code: "EISDIR" });
+      expect(fetchCalls).toEqual([]);
+
+      const emptyLibrary = (await Bun.$`mktemp -d /tmp/improved-webtools-arxiv-XXXXXX`.text()).trim();
+      try {
+        fetchCalls.length = 0;
+        await expect(
+          fetchArxivLibraryContent({
+            cacheMode: "metadata-repair",
+            url: new URL("https://arxiv.org/abs/2401.12345"),
+            libraryDir: emptyLibrary,
+            fetchImpl,
+            runCommand,
+            now: new Date("2026-04-06T00:00:00Z"),
+          }),
+        ).rejects.toMatchObject({ code: "repair-artifacts-missing" });
+        expect(fetchCalls).toEqual([]);
+        expect(existsSync(join(emptyLibrary, "2401.12345", "metadata.yaml"))).toBe(false);
+      } finally {
+        rmSync(emptyLibrary, { recursive: true, force: true });
+      }
+    } finally {
+      rmSync(libraryDir, { recursive: true, force: true });
+    }
+  });
+
   it("rejects corrupt arxiv cache metadata without mutating it or fetching again", async () => {
     const libraryDir = (await Bun.$`mktemp -d /tmp/improved-webtools-arxiv-XXXXXX`.text()).trim();
     const { fetchCalls, fetchImpl, runCommand } = arxivLibraryFixture();
@@ -730,58 +1159,46 @@ describe("webfetch handler modules", () => {
       const originalMetadata = readFileSync(metadataPath, "utf8");
       const malformedMetadata = originalMetadata.replace(/^title:.*$/m, 'title: "unterminated');
       writeFileSync(metadataPath, malformedMetadata);
-      const badTitle = await fetchArxivLibraryContent({
-        cacheMode: "default",
-        url: new URL("https://arxiv.org/abs/2401.12345"),
-        libraryDir,
-        fetchImpl,
-        runCommand,
-        now: new Date("2026-03-11T00:00:00Z"),
-      }).then(
-        () => {
-          throw new Error("Invalid cache metadata was accepted");
-        },
-        (error: unknown) => error,
-      );
-      expect(badTitle).toBeInstanceOf(SyntaxError);
+      await expect(
+        fetchArxivLibraryContent({
+          cacheMode: "default",
+          url: new URL("https://arxiv.org/abs/2401.12345"),
+          libraryDir,
+          fetchImpl,
+          runCommand,
+          now: new Date("2026-03-11T00:00:00Z"),
+        }),
+      ).rejects.toMatchObject({ code: "malformed-yaml" });
       expect(readFileSync(metadataPath, "utf8")).toBe(malformedMetadata);
       expect(fetchCalls.length).toBe(fetchCountAfterBuild);
       const malformedList = originalMetadata.replace(/^  - "Alice Example"$/m, "  - 42");
       expect(malformedList).not.toBe(originalMetadata);
       writeFileSync(metadataPath, malformedList);
-      const badList = await fetchArxivLibraryContent({
-        cacheMode: "default",
-        url: new URL("https://arxiv.org/abs/2401.12345"),
-        libraryDir,
-        fetchImpl,
-        runCommand,
-        now: new Date("2026-03-11T00:00:00Z"),
-      }).then(
-        () => {
-          throw new Error("Invalid cache metadata was accepted");
-        },
-        (error: unknown) => error,
-      );
-      expect(badList).toBeInstanceOf(z.ZodError);
+      await expect(
+        fetchArxivLibraryContent({
+          cacheMode: "default",
+          url: new URL("https://arxiv.org/abs/2401.12345"),
+          libraryDir,
+          fetchImpl,
+          runCommand,
+          now: new Date("2026-03-11T00:00:00Z"),
+        }),
+      ).rejects.toMatchObject({ code: "schema-invalid" });
       expect(readFileSync(metadataPath, "utf8")).toBe(malformedList);
       expect(fetchCalls.length).toBe(fetchCountAfterBuild);
 
       rmSync(metadataPath);
       mkdirSync(metadataPath);
-      const unreadable = await fetchArxivLibraryContent({
-        cacheMode: "default",
-        url: new URL("https://arxiv.org/abs/2401.12345"),
-        libraryDir,
-        fetchImpl,
-        runCommand,
-        now: new Date("2026-03-11T00:00:00Z"),
-      }).then(
-        () => {
-          throw new Error("Invalid cache metadata was accepted");
-        },
-        (error: unknown) => error,
-      );
-      expect(unreadable).toHaveProperty("code", "EISDIR");
+      await expect(
+        fetchArxivLibraryContent({
+          cacheMode: "default",
+          url: new URL("https://arxiv.org/abs/2401.12345"),
+          libraryDir,
+          fetchImpl,
+          runCommand,
+          now: new Date("2026-03-11T00:00:00Z"),
+        }),
+      ).rejects.toMatchObject({ code: "EISDIR" });
       expect(fetchCalls.length).toBe(fetchCountAfterBuild);
       rmSync(metadataPath, { recursive: true });
       writeFileSync(metadataPath, originalMetadata);
