@@ -9,6 +9,10 @@ import {
 } from "@webfetch-handlers/domains/arxiv.ts";
 import { buildGitHubCommandPlan, fetchGitHubContent } from "@webfetch-handlers/domains/github.ts";
 import {
+  fetchPackageMarkdown,
+  isPackagePage,
+} from "@webfetch-handlers/domains/package-registry.ts";
+import {
   fetchRedditPostMarkdown,
   isRedditPostPermalink,
 } from "@webfetch-handlers/domains/reddit.ts";
@@ -301,6 +305,76 @@ describe("webfetch handler modules", () => {
     );
   });
 
+  it("selects the package handler only for package and version pages", () => {
+    const accepted = [
+      "https://www.npmjs.com/package/saxes",
+      "https://www.npmjs.com/package/@babel/core/v/8.1.9",
+      "https://pypi.org/project/markdownify/",
+      "https://pypi.org/project/markdownify/1.2.4/",
+      "https://crates.io/crates/fastrand/2.5.0",
+    ];
+    const rejected = [
+      "https://www.npmjs.com/search?q=xml",
+      "https://www.npmjs.com/package/@babel",
+      "https://pypi.org/user/someone/",
+      "https://crates.io/crates/fastrand/2.5.0/dependencies",
+    ];
+    expect(accepted.map((url) => isPackagePage(new URL(url)))).toEqual(accepted.map(() => true));
+    expect(rejected.map((url) => isPackagePage(new URL(url)))).toEqual(rejected.map(() => false));
+  });
+
+  it("renders package pages from real registry responses", async () => {
+    const root = "package-registry";
+    const crate = "https://crates.io/api/v1/crates/fastrand";
+    const responses: Record<string, string> = {
+      "https://registry.npmjs.org/saxes": `${root}/npm-saxes.json`,
+      "https://pypi.org/pypi/markdownify/1.2.4/json": `${root}/pypi-markdownify-1.2.4.json`,
+      [crate]: `${root}/crates-fastrand.json`,
+      [`${crate}/2.5.0/dependencies`]: `${root}/crates-fastrand-2.5.0-dependencies.json`,
+      [`${crate}/2.5.0/readme`]: `${root}/crates-fastrand-2.5.0-readme.html`,
+    };
+    const render = async (url: string) =>
+      fetchPackageMarkdown({
+        url: new URL(url),
+        fetchImpl: async (input) => {
+          const path = responses[inputUrl(input)];
+          return path === undefined
+            ? new Response("Not Found", { status: 404 })
+            : new Response(fixtureText(path));
+        },
+        runCommand: async (args) => ({
+          stdoutText: `converted ${readFileSync(args[1] as string, "utf8").includes("nofollow")}`,
+          stderrText: "",
+          exitCode: 0,
+        }),
+        userAgent: "test-agent/1.0",
+      });
+
+    const npm = await render("https://www.npmjs.com/package/saxes");
+    expect(npm.routeName).toBe("npm");
+    expect(npm.content).toContain("# saxes 6.0.0 (npm)");
+    expect(npm.content).toContain("- Published: 2021-11-07T19:06:31.264Z");
+    expect(npm.content).toContain("- xmlchars ^2.2.0");
+    expect(npm.content).toContain("# saxes\n");
+
+    const pypi = await render("https://pypi.org/project/markdownify/1.2.4/");
+    expect(pypi.routeName).toBe("pypi");
+    expect(pypi.content).toContain("# markdownify 1.2.4 (PyPI)");
+    expect(pypi.content).toContain("- License: OSI Approved :: MIT License");
+    expect(pypi.content).toContain("- beautifulsoup4<5,>=4.9");
+
+    const crates = await render("https://crates.io/crates/fastrand");
+    expect(crates.routeName).toBe("crates");
+    expect(crates.content).toContain("# fastrand 2.5.0 (crates.io)");
+    expect(crates.content).toContain("- rand ^0.10 (dev)");
+    expect(crates.content).toContain("## README\n\nconverted false");
+
+    expect(render("https://crates.io/crates/fastrand/99.0.0")).rejects.toThrow(
+      "crates.io has no version 99.0.0 of fastrand",
+    );
+    expect(render("https://pypi.org/project/absent/")).rejects.toThrow("HTTP 404: Not Found");
+  });
+
   it("extracts youtube captions from real yt-dlp subtitle fixture", async () => {
     const calls: string[][] = [];
     const listSubs = fixtureText("youtube/dQw4w9WgXcQ.list-subs.txt");
@@ -338,7 +412,11 @@ describe("webfetch handler modules", () => {
     expect(calls.some((args) => args.includes("--list-subs"))).toBe(true);
     expect(calls.some((args) => args.includes("--write-subs"))).toBe(true);
     expect(output.routeName).toBe("youtube");
-    expect(output.content).toContain("We're no strangers to");
+    const transcript = output.content
+      .split("\n")
+      .filter((line) => /^\d{2}:\d{2}:\d{2} /.test(line));
+    expect(transcript.slice(0, 2)).toEqual(["00:00:00 [Music]", "00:00:18 We're no strangers to"]);
+    expect(output.content).not.toContain("Kind: captions");
   });
 
   it("passes an optional yt-dlp cookies file to youtube commands", async () => {
@@ -347,17 +425,23 @@ describe("webfetch handler modules", () => {
     const calls: string[][] = [];
 
     try {
-      await fetchYoutubeTranscriptMarkdown({
+      const output = await fetchYoutubeTranscriptMarkdown({
         url: new URL("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
         runCommand: async (args) => {
           calls.push(args);
-          return { stdoutText: "", stderrText: "video unavailable", exitCode: 1 };
+          return {
+            stdoutText: "",
+            stderrText: `cannot load ${args.at(args.indexOf("--cookies") + 1)}: video unavailable`,
+            exitCode: 1,
+          };
         },
       });
 
       expect(calls).toHaveLength(1);
       expect(calls[0]).toContain("--cookies");
       expect(calls[0]).toContain("/tmp/test-youtube-cookies.txt");
+      expect(output.content).toContain("cannot load [YTDLP_COOKIES_FILE]: video unavailable");
+      expect(output.content).not.toContain("test-youtube-cookies");
       expect(calls[0]?.indexOf("--cookies")).toBeGreaterThan(calls[0]?.indexOf("yt-dlp") ?? -1);
     } finally {
       if (originalCookiesFile === undefined) {
@@ -858,10 +942,7 @@ describe("webfetch handler modules", () => {
         .replace(/^parser_provenance:.*\n/m, "")
         .replace(/^primary_category:.*$/m, 'primary_category: "math.AG"')
         .replace(/^title:.*$/m, 'title: "Legacy &amp; Wrong Title"')
-        .replace(
-          /^authors:\n(?:  - .*\n)+/m,
-          'authors:\n  - "Wrong Author"\n',
-        );
+        .replace(/^authors:\n(?:  - .*\n)+/m, 'authors:\n  - "Wrong Author"\n');
       writeFileSync(metadataPath, legacy);
       writeFileSync(summaryPath, "stale summary\n");
       writeFileSync(bibtexPath, "stale bibtex\n");
@@ -894,9 +975,9 @@ describe("webfetch handler modules", () => {
       expect(repairedYaml).toContain('title: "Distributionally Robust Receive Combining"');
       expect(repairedYaml).toContain("  - Alice Example");
       expect(repairedYaml).toContain("  - Bob Example");
-      expect(repairedYaml).toContain("doi: \"10.1234/example\"");
-      expect(repairedYaml).toContain("journal_ref: \"Example Journal 2025\"");
-      expect(repairedYaml).toContain('parser_provenance: saxes-yaml-v1');
+      expect(repairedYaml).toContain('doi: "10.1234/example"');
+      expect(repairedYaml).toContain('journal_ref: "Example Journal 2025"');
+      expect(repairedYaml).toContain("parser_provenance: saxes-yaml-v1");
       const repairedSummary = readFileSync(summaryPath, "utf8");
       expect(repairedSummary).toContain("- Primary category: eess.SP");
       expect(repairedSummary).toContain("- Authors: Alice Example, Bob Example");
@@ -1082,10 +1163,7 @@ describe("webfetch handler modules", () => {
       expect(readFileSync(pdfPath)).toEqual(pdfBefore);
       expect(readFileSync(sourcePath)).toEqual(sourceBefore);
 
-      const schemaInvalid = readFileSync(metadataPath, "utf8").replace(
-        /^  - .*$/m,
-        "  - 42",
-      );
+      const schemaInvalid = readFileSync(metadataPath, "utf8").replace(/^  - .*$/m, "  - 42");
       writeFileSync(metadataPath, schemaInvalid);
       fetchCalls.length = 0;
       const repairedSchemaInvalid = await fetchArxivLibraryContent({
@@ -1119,7 +1197,9 @@ describe("webfetch handler modules", () => {
       ).rejects.toMatchObject({ code: "EISDIR" });
       expect(fetchCalls).toEqual([]);
 
-      const emptyLibrary = (await Bun.$`mktemp -d /tmp/improved-webtools-arxiv-XXXXXX`.text()).trim();
+      const emptyLibrary = (
+        await Bun.$`mktemp -d /tmp/improved-webtools-arxiv-XXXXXX`.text()
+      ).trim();
       try {
         fetchCalls.length = 0;
         await expect(

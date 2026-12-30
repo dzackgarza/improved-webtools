@@ -1,0 +1,71 @@
+<h1><a href="#fastrand" id="user-content-fastrand" rel="nofollow noopener noreferrer"></a>fastrand</h1>
+<p><a href="https://github.com/smol-rs/fastrand/actions" rel="nofollow noopener noreferrer"><img src="https://github.com/smol-rs/fastrand/actions/workflows/ci.yml/badge.svg" alt="Build"></a>
+<a href="https://github.com/smol-rs/fastrand" rel="nofollow noopener noreferrer"><img src="https://img.shields.io/badge/license-Apache--2.0_OR_MIT-blue.svg" alt="License"></a>
+<a href="https://crates.io/crates/fastrand" rel="nofollow noopener noreferrer"><img src="https://img.shields.io/crates/v/fastrand.svg" alt="Cargo"></a>
+<a href="https://docs.rs/fastrand" rel="nofollow noopener noreferrer"><img src="https://docs.rs/fastrand/badge.svg" alt="Documentation"></a></p>
+<p>A simple and fast random number generator.</p>
+<p>The implementation uses <a href="https://github.com/wangyi-fudan/wyhash" rel="nofollow noopener noreferrer">Wyrand</a>, a simple and fast
+generator but <strong>not</strong> cryptographically secure.</p>
+<h2><a href="#examples" id="user-content-examples" rel="nofollow noopener noreferrer"></a>Examples</h2>
+<p>Flip a coin:</p>
+<pre><code class="language-rust">if fastrand::bool() {
+    println!("heads");
+} else {
+    println!("tails");
+}
+</code></pre>
+<p>Generate a random <code>i32</code>:</p>
+<pre><code class="language-rust">let num = fastrand::i32(..);
+</code></pre>
+<p>Choose a random element in an array:</p>
+<pre><code class="language-rust">let v = vec![1, 2, 3, 4, 5];
+let i = fastrand::usize(..v.len());
+let elem = v[i];
+</code></pre>
+<p>Sample values from an array with <code>O(n)</code> complexity (<code>n</code> is the length of the array):</p>
+<pre><code class="language-rust">fastrand::choose_multiple([1, 4, 5], 2);
+fastrand::choose_multiple(0..20, 12);
+</code></pre>
+<p>Shuffle an array:</p>
+<pre><code class="language-rust">let mut v = vec![1, 2, 3, 4, 5];
+fastrand::shuffle(&amp;mut v);
+</code></pre>
+<p>Generate a random <code>Vec</code> or <code>String</code>:</p>
+<pre><code class="language-rust">use std::iter::repeat_with;
+
+let v: Vec&lt;i32&gt; = repeat_with(|| fastrand::i32(..)).take(10).collect();
+let s: String = repeat_with(fastrand::alphanumeric).take(10).collect();
+</code></pre>
+<p>To get reproducible results on every run, initialize the generator with a seed:</p>
+<pre><code class="language-rust">// Pick an arbitrary number as seed.
+fastrand::seed(7);
+
+// Now this prints the same number on every run:
+println!("{}", fastrand::u32(..));
+</code></pre>
+<p>To be more efficient, create a new <code>Rng</code> instance instead of using the thread-local
+generator:</p>
+<pre><code class="language-rust">use std::iter::repeat_with;
+
+let mut rng = fastrand::Rng::new();
+let mut bytes: Vec&lt;u8&gt; = repeat_with(|| rng.u8(..)).take(10_000).collect();
+</code></pre>
+<p>This crate aims to expose a core set of useful randomness primitives. For more niche algorithms, consider using the <a href="https://crates.io/crates/fastrand-contrib" rel="nofollow noopener noreferrer"><code>fastrand-contrib</code></a> crate alongside this one.</p>
+<h1><a href="#features" id="user-content-features" rel="nofollow noopener noreferrer"></a>Features</h1>
+<ul>
+<li><code>std</code> (enabled by default): Enables the <code>std</code> library. This is required for the global
+generator and global entropy. Without this feature, [<code>Rng</code>] can only be instantiated using
+the <a href="https://docs.rs/fastrand/latest/fastrand/struct.Rng.html#method.with_seed" rel="nofollow noopener noreferrer"><code>with_seed</code></a> method.</li>
+<li><code>js</code>: Assumes that WebAssembly targets are being run in a JavaScript environment.</li>
+</ul>
+<h2><a href="#license" id="user-content-license" rel="nofollow noopener noreferrer"></a>License</h2>
+<p>Licensed under either of</p>
+<ul>
+<li>Apache License, Version 2.0 (<a href="https://github.com/smol-rs/fastrand/blob/HEAD/LICENSE-APACHE" rel="nofollow noopener noreferrer">LICENSE-APACHE</a> or <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="nofollow noopener noreferrer">https://www.apache.org/licenses/LICENSE-2.0</a>)</li>
+<li>MIT license (<a href="https://github.com/smol-rs/fastrand/blob/HEAD/LICENSE-MIT" rel="nofollow noopener noreferrer">LICENSE-MIT</a> or <a href="https://opensource.org/license/mit" rel="nofollow noopener noreferrer">https://opensource.org/license/mit</a>)</li>
+</ul>
+<p>at your option.</p>
+<h4><a href="#contribution" id="user-content-contribution" rel="nofollow noopener noreferrer"></a>Contribution</h4>
+<p>Unless you explicitly state otherwise, any contribution intentionally submitted
+for inclusion in the work by you, as defined in the Apache-2.0 license, shall be
+dual licensed as above, without any additional terms or conditions.</p>

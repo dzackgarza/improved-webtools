@@ -17,6 +17,11 @@ import {
 } from "./webfetch-handlers/domains/arxiv.ts";
 import { fetchGitHubContent, GITHUB_DOMAINS } from "./webfetch-handlers/domains/github.ts";
 import {
+  fetchPackageMarkdown,
+  isPackagePage,
+  PACKAGE_REGISTRY_DOMAINS,
+} from "./webfetch-handlers/domains/package-registry.ts";
+import {
   fetchRedditPostMarkdown,
   isRedditPostPermalink,
   REDDIT_DOMAINS,
@@ -81,10 +86,7 @@ function webFetchMaxBytes(): number {
   if (configured === undefined || configured.length === 0) {
     return DEFAULT_WEBFETCH_MAX_BYTES;
   }
-  assert.ok(
-    /^\d+$/.test(configured),
-    "WEBFETCH_PDF_MAX_BYTES must be a positive integer.",
-  );
+  assert.ok(/^\d+$/.test(configured), "WEBFETCH_PDF_MAX_BYTES must be a positive integer.");
   const value = Number(configured);
   assert.ok(
     Number.isSafeInteger(value) && value > 0,
@@ -100,13 +102,14 @@ function diagnosticHeader(toolName: "websearch" | "webfetch"): string[] {
     "Diagnostic metadata is informational; reporting and other actions require separate authorization.",
   ];
 }
+const PACKAGE_REGISTRY_USER_AGENT = "opencode-improved-webfetch/1.0 (plugin)";
 const WIKIPEDIA_API_USER_AGENT = (
   process.env.WIKIPEDIA_API_USER_AGENT ?? "opencode-improved-webfetch/1.0 (plugin)"
 ).trim();
 const WIKIPEDIA_CONVERTER_SCRIPT = decodeURIComponent(
   new URL("./scripts/wikipedia_html_to_markdown.py", import.meta.url).pathname,
 );
-const WEBFETCH_BASE_DESCRIPTION = 
+const WEBFETCH_BASE_DESCRIPTION =
   "Use when you need to read a webpage URL as plain text content. Returns the complete page, never a truncated slice: a page over the inline limit is saved to a file and the response gives its path. Read what the task needs from that file, and state only what you read.";
 const WEBSEARCH_BASE_DESCRIPTION =
   "Use when you need to search the web. Optional categories for narrowing only: news, it, npm, pypi, st, gh, hf, ollama, hn, science, arx, cr, gos, se, aa, lg. Use offset and num_results to paginate.";
@@ -374,7 +377,9 @@ type GenericHttpResponse = {
 
 class WebFetchResourceLimitError extends Error {}
 
-function parseCurlMetadata(stdoutText: string): Omit<GenericHttpResponse, "bodyPath" | "artifactDir"> {
+function parseCurlMetadata(
+  stdoutText: string,
+): Omit<GenericHttpResponse, "bodyPath" | "artifactDir"> {
   const start = stdoutText.indexOf(CURL_METADATA_START);
   const end = stdoutText.indexOf(CURL_METADATA_END, start);
   if (start < 0 || end < 0) {
@@ -504,10 +509,7 @@ async function cleanupArtifactDir(path: string): Promise<void> {
   await rm(path, { recursive: true, force: true });
 }
 
-async function fetchGenericHttpContent(input: {
-  url: URL;
-  signal: AbortSignal;
-}): Promise<{
+async function fetchGenericHttpContent(input: { url: URL; signal: AbortSignal }): Promise<{
   response: GenericHttpResponse;
   routeName: string;
   sourceUrl: string;
@@ -805,6 +807,18 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
         fetchRedditPostMarkdown({
           url,
           fetchImpl: fetch,
+        }),
+    },
+    {
+      name: "package-registry",
+      domains: PACKAGE_REGISTRY_DOMAINS,
+      supports: isPackagePage,
+      handle: async ({ url }) =>
+        fetchPackageMarkdown({
+          url,
+          fetchImpl: fetch,
+          runCommand,
+          userAgent: PACKAGE_REGISTRY_USER_AGENT,
         }),
     },
     {

@@ -121,6 +121,12 @@ A tool that truncates the page removes this choice and hides that it did.
 - **ArXiv**: Routes `arxiv.org` URLs through a local artifact library.
   The library stores PDFs, source archives, BibTeX, and markdown conversions.
 
+- **Package registries**: npm, PyPI and crates.io package and version pages are read from the registry API.
+  The result holds the version, publish time, deprecation or yank notice, license, maintainers (npm and PyPI), links, every dependency and the README.
+
+- **YouTube**: each caption line starts with its time in the video.
+  Failure reports replace the `YTDLP_COOKIES_FILE` path with the variable's name.
+
 - **Cache**: `overwrite_cache: true` rebuilds local artifact directories for ArXiv URLs.
 
 **Environment Variables:**
@@ -177,7 +183,7 @@ That status does not provide the interactive challenge or handle it; search cove
 
 - **Commands**: `gh`, `w3m`, `curl` (generic HTTP transport uses curl structured write-out fields supported since curl 7.84.0; observed deployment hosts use curl 8.5.0 and repository CI uses unpinned `ubuntu-latest` system curl; curl preserves existing proxy/no-proxy behavior)
 
-- **Handlers**: `yt-dlp`, `uvx`, Arctic Shift API (for Reddit)
+- **Handlers**: `yt-dlp`, `uvx`, `pandoc` (arXiv sources and crates.io READMEs), Arctic Shift API (for Reddit), registry APIs of npm, PyPI and crates.io
 
 - **MCP**: Python 3.11+, `uv`, `fastmcp`
 

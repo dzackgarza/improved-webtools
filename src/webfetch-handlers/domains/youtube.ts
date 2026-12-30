@@ -49,24 +49,35 @@ function htmlEntityDecode(text: string): string {
     .replaceAll("&#39;", "'");
 }
 
-function vttToPlainText(vtt: string): string {
-  const lines = vtt.replace(/\r/g, "").split("\n");
+function vttToTimedText(vtt: string): string {
   const out: string[] = [];
+  let start: string | undefined;
   let prev = "";
-  for (const raw of lines) {
+  for (const raw of vtt.replace(/\r/g, "").split("\n")) {
+    // Only the lines between a timing line and the next empty line are captions; the header, notes and cue ids are not.
+    if (raw === "") {
+      start = undefined;
+      continue;
+    }
     const line = raw.trim();
-    if (!line) continue;
-    if (line === "WEBVTT") continue;
-    if (/^\d+$/.test(line)) continue;
-    if (/^\d{2}:\d{2}:\d{2}\.\d{3}\s+-->\s+\d{2}:\d{2}:\d{2}\.\d{3}/.test(line)) continue;
-    if (/^NOTE\b/.test(line)) continue;
+    const timing = /^((?:\d{2,}:)?\d{2}:\d{2})\.\d{3}\s+-->\s/.exec(line);
+    if (timing) {
+      start = timing[1];
+      continue;
+    }
+    if (start === undefined) continue;
     const clean = htmlEntityDecode(line.replaceAll(/<[^>]+>/g, "").trim());
-    if (!clean) continue;
-    if (clean === prev) continue;
-    out.push(clean);
+    if (!clean || clean === prev) continue;
+    out.push(`${start} ${clean}`);
     prev = clean;
   }
   return out.join("\n");
+}
+
+function withoutCookiesPath(stderrText: string): string {
+  const cookiesFile = (process.env.YTDLP_COOKIES_FILE ?? "").trim();
+  const text = stderrText.trim();
+  return cookiesFile ? text.replaceAll(cookiesFile, "[YTDLP_COOKIES_FILE]") : text;
 }
 
 async function pickTranscriptFile(tempDir: string): Promise<string | undefined> {
@@ -100,7 +111,7 @@ export async function fetchYoutubeTranscriptMarkdown(input: {
           "# YouTube Transcript",
           "",
           "Transcript extraction failed at subtitle discovery.",
-          `Reason: ${listSubs.stderrText.trim() || `yt-dlp exited ${listSubs.exitCode}`}`,
+          `Reason: ${withoutCookiesPath(listSubs.stderrText) || `yt-dlp exited ${listSubs.exitCode}`}`,
           "",
           "Pipeline requirements:",
           "- yt-dlp with curl-cffi impersonation support.",
@@ -131,7 +142,7 @@ export async function fetchYoutubeTranscriptMarkdown(input: {
       subtitleDownload.exitCode === 0 ? await pickTranscriptFile(tempDir) : undefined;
     if (subtitlePath && subtitlePath.endsWith(".vtt")) {
       const subtitleRaw = await Bun.file(subtitlePath).text();
-      const transcript = vttToPlainText(subtitleRaw).trim();
+      const transcript = vttToTimedText(subtitleRaw).trim();
       if (transcript) {
         return {
           routeName: "youtube",
@@ -168,7 +179,7 @@ export async function fetchYoutubeTranscriptMarkdown(input: {
           "# YouTube Transcript",
           "",
           "Transcript extraction failed at audio download stage.",
-          `Reason: ${audioDownload.stderrText.trim() || `yt-dlp exited ${audioDownload.exitCode}`}`,
+          `Reason: ${withoutCookiesPath(audioDownload.stderrText) || `yt-dlp exited ${audioDownload.exitCode}`}`,
           "",
           "Check that YouTube access is available from this environment and bot-check/cookies requirements are satisfied.",
         ].join("\n"),

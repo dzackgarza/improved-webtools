@@ -1,6 +1,6 @@
 # Real Fixture Sources
 
-Most fixtures were captured on 2026-03-06 (UTC). The Reddit fixtures were captured on 2026-08-15 (UTC).
+Most fixtures were captured on 2026-03-06 (UTC). The Reddit fixtures were captured on 2026-08-15 (UTC). The package registry fixtures were captured on 2026-12-30 (UTC).
 
 ## GitHub
 
@@ -51,6 +51,18 @@ Most fixtures were captured on 2026-03-06 (UTC). The Reddit fixtures were captur
   - Reduced from the same API endpoint with `limit=1`.
 
   - Preserves a real `more` node for the incomplete-tree rejection test.
+
+## Package registries
+
+- `package-registry/npm-saxes.json`: `curl https://registry.npmjs.org/saxes`, reduced to the two newest versions
+
+- `package-registry/pypi-markdownify-1.2.4.json`: `curl https://pypi.org/pypi/markdownify/1.2.4/json`
+
+- `package-registry/crates-fastrand.json`: `curl https://crates.io/api/v1/crates/fastrand`, reduced to the two newest versions
+
+- `package-registry/crates-fastrand-2.5.0-dependencies.json`: `curl https://crates.io/api/v1/crates/fastrand/2.5.0/dependencies`
+
+- `package-registry/crates-fastrand-2.5.0-readme.html`: `curl -L https://crates.io/api/v1/crates/fastrand/2.5.0/readme`
 
 ## Wikipedia
 

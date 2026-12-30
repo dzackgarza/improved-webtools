@@ -1,0 +1,297 @@
+{
+ "crate": {
+  "id": "fastrand",
+  "name": "fastrand",
+  "updated_at": "2026-07-19T12:40:53.68302Z",
+  "versions": [
+   2820731,
+   2220368,
+   2211464,
+   1367946,
+   1332624,
+   1246681,
+   1128490,
+   1092403,
+   906747,
+   818755,
+   726482,
+   589874,
+   487709,
+   470280,
+   402952,
+   370599,
+   290059,
+   278806,
+   270746,
+   259760,
+   256414,
+   256362,
+   256361,
+   253582,
+   253351,
+   253312,
+   253310,
+   253306,
+   246498,
+   246123
+  ],
+  "keywords": [
+   "fast",
+   "rand",
+   "random",
+   "simple",
+   "wyrand"
+  ],
+  "categories": [
+   "algorithms"
+  ],
+  "badges": [],
+  "created_at": "2020-05-27T16:21:53.648642Z",
+  "downloads": 1354696385,
+  "recent_downloads": 400170587,
+  "default_version": "2.5.0",
+  "num_versions": 30,
+  "yanked": false,
+  "max_version": "2.5.0",
+  "newest_version": "2.5.0",
+  "max_stable_version": "2.5.0",
+  "description": "A simple and fast random number generator",
+  "homepage": null,
+  "documentation": null,
+  "repository": "https://github.com/smol-rs/fastrand",
+  "links": {
+   "version_downloads": "/api/v1/crates/fastrand/downloads",
+   "versions": null,
+   "owners": "/api/v1/crates/fastrand/owners",
+   "owner_team": "/api/v1/crates/fastrand/owner_team",
+   "owner_user": "/api/v1/crates/fastrand/owner_user",
+   "reverse_dependencies": "/api/v1/crates/fastrand/reverse_dependencies"
+  },
+  "exact_match": false,
+  "trustpub_only": false
+ },
+ "versions": [
+  {
+   "id": 2820731,
+   "crate": "fastrand",
+   "num": "2.5.0",
+   "dl_path": "/api/v1/crates/fastrand/2.5.0/download",
+   "readme_path": "/api/v1/crates/fastrand/2.5.0/readme",
+   "updated_at": "2026-07-19T12:40:53.68302Z",
+   "created_at": "2026-07-19T12:40:53.68302Z",
+   "downloads": 284915600,
+   "features": {
+    "alloc": [],
+    "default": [
+     "std"
+    ],
+    "js": [
+     "std",
+     "getrandom"
+    ],
+    "std": [
+     "alloc"
+    ]
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "Apache-2.0 OR MIT",
+   "links": {
+    "dependencies": "/api/v1/crates/fastrand/2.5.0/dependencies",
+    "version_downloads": "/api/v1/crates/fastrand/2.5.0/downloads",
+    "authors": "/api/v1/crates/fastrand/2.5.0/authors"
+   },
+   "crate_size": 20782,
+   "published_by": {
+    "id": 33035,
+    "login": "taiki-e",
+    "name": "Taiki Endo",
+    "avatar": "https://avatars.githubusercontent.com/u/43724913?v=4",
+    "url": "https://github.com/taiki-e",
+    "github_username_matches": true,
+    "created_at": "2018-09-30T14:12:50Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 33035,
+      "login": "taiki-e",
+      "name": "Taiki Endo",
+      "avatar": "https://avatars.githubusercontent.com/u/43724913?v=4",
+      "url": "https://github.com/taiki-e",
+      "github_username_matches": true,
+      "created_at": "2018-09-30T14:12:50Z"
+     },
+     "time": "2026-07-19T12:40:53.68302Z"
+    }
+   ],
+   "checksum": "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223",
+   "rust_version": "1.63",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2018",
+   "description": "A simple and fast random number generator",
+   "homepage": null,
+   "documentation": null,
+   "repository": "https://github.com/smol-rs/fastrand",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 614,
+      "comment_lines": 44,
+      "files": 2
+     }
+    },
+    "total_code_lines": 614,
+    "total_comment_lines": 44
+   },
+   "notable_files": {
+    "lib": {
+     "path": "src/lib.rs",
+     "name": "fastrand"
+    },
+    "readme": {
+     "path": "README.md"
+    },
+    "changelog": {
+     "path": "CHANGELOG.md"
+    }
+   }
+  },
+  {
+   "id": 2220368,
+   "crate": "fastrand",
+   "num": "2.4.1",
+   "dl_path": "/api/v1/crates/fastrand/2.4.1/download",
+   "readme_path": "/api/v1/crates/fastrand/2.4.1/readme",
+   "updated_at": "2026-04-07T00:22:06.835758Z",
+   "created_at": "2026-04-07T00:22:06.835758Z",
+   "downloads": 219770277,
+   "features": {
+    "alloc": [],
+    "default": [
+     "std"
+    ],
+    "js": [
+     "std",
+     "getrandom"
+    ],
+    "std": [
+     "alloc"
+    ]
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "Apache-2.0 OR MIT",
+   "links": {
+    "dependencies": "/api/v1/crates/fastrand/2.4.1/dependencies",
+    "version_downloads": "/api/v1/crates/fastrand/2.4.1/downloads",
+    "authors": "/api/v1/crates/fastrand/2.4.1/authors"
+   },
+   "crate_size": 20773,
+   "published_by": {
+    "id": 33035,
+    "login": "taiki-e",
+    "name": "Taiki Endo",
+    "avatar": "https://avatars.githubusercontent.com/u/43724913?v=4",
+    "url": "https://github.com/taiki-e",
+    "github_username_matches": true,
+    "created_at": "2018-09-30T14:12:50Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 33035,
+      "login": "taiki-e",
+      "name": "Taiki Endo",
+      "avatar": "https://avatars.githubusercontent.com/u/43724913?v=4",
+      "url": "https://github.com/taiki-e",
+      "github_username_matches": true,
+      "created_at": "2018-09-30T14:12:50Z"
+     },
+     "time": "2026-04-07T00:22:06.835758Z"
+    }
+   ],
+   "checksum": "9f1f227452a390804cdb637b74a86990f2a7d7ba4b7d5693aac9b4dd6defd8d6",
+   "rust_version": "1.63",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2018",
+   "description": "A simple and fast random number generator",
+   "homepage": null,
+   "documentation": null,
+   "repository": "https://github.com/smol-rs/fastrand",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 614,
+      "comment_lines": 44,
+      "files": 2
+     }
+    },
+    "total_code_lines": 614,
+    "total_comment_lines": 44
+   },
+   "notable_files": {
+    "lib": {
+     "path": "src/lib.rs",
+     "name": "fastrand"
+    },
+    "readme": {
+     "path": "README.md"
+    },
+    "changelog": {
+     "path": "CHANGELOG.md"
+    }
+   }
+  }
+ ],
+ "keywords": [
+  {
+   "id": "fast",
+   "keyword": "fast",
+   "created_at": "2016-03-19T22:08:45.332588Z",
+   "crates_cnt": 184
+  },
+  {
+   "id": "rand",
+   "keyword": "rand",
+   "created_at": "2014-12-19T20:08:48.59735Z",
+   "crates_cnt": 121
+  },
+  {
+   "id": "random",
+   "keyword": "random",
+   "created_at": "2014-11-21T00:22:50.038243Z",
+   "crates_cnt": 666
+  },
+  {
+   "id": "simple",
+   "keyword": "simple",
+   "created_at": "2015-02-01T01:26:44.139907Z",
+   "crates_cnt": 184
+  },
+  {
+   "id": "wyrand",
+   "keyword": "wyrand",
+   "created_at": "2021-07-19T15:18:13.763152Z",
+   "crates_cnt": 9
+  }
+ ],
+ "categories": [
+  {
+   "id": "algorithms",
+   "category": "Algorithms",
+   "slug": "algorithms",
+   "description": "Rust implementations of core algorithms such as hashing, sorting, searching, and more.",
+   "created_at": "2017-01-17T19:13:05.112025Z",
+   "crates_cnt": 10652
+  }
+ ]
+}
