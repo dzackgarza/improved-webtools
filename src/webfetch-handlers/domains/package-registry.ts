@@ -1,8 +1,6 @@
 import { strict as assert } from "node:assert";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { z } from "zod";
+import { type ApiGet, type ApiHandlerInput, apiGet, htmlToMarkdown } from "../api.ts";
 import type { RunCommand, WebFetchHandlerResult } from "../types.ts";
 
 export const PACKAGE_REGISTRY_DOMAINS = [
@@ -11,8 +9,6 @@ export const PACKAGE_REGISTRY_DOMAINS = [
   "pypi.org",
   "crates.io",
 ] as const;
-
-type HttpFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
 type PackageTarget = {
   registry: "npm" | "pypi" | "crates";
@@ -102,7 +98,7 @@ const npmPackageSchema = z.object({
 
 async function npmMarkdown(
   target: PackageTarget,
-  get: (url: string) => Promise<Response>,
+  get: ApiGet,
 ): Promise<string> {
   const payload = npmPackageSchema.parse(
     await (await get(`https://registry.npmjs.org/${encodeURIComponent(target.name)}`)).json(),
@@ -165,7 +161,7 @@ const pypiProjectSchema = z.object({
 
 async function pypiMarkdown(
   target: PackageTarget,
-  get: (url: string) => Promise<Response>,
+  get: ApiGet,
 ): Promise<string> {
   const path = [target.name, ...(target.version === undefined ? [] : [target.version])]
     .map((segment) => encodeURIComponent(segment))
@@ -228,28 +224,16 @@ const cratesDependenciesSchema = z.object({
   ),
 });
 
-async function htmlToMarkdown(html: string, runCommand: RunCommand): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), "webfetch-readme-"));
-  try {
-    const path = join(directory, "readme.html");
-    // Without these attributes pandoc writes Markdown links instead of raw HTML.
-    const plain = html
-      .replaceAll(' rel="nofollow noopener noreferrer"', "")
-      .replaceAll(/<a href="#[^"]*" id="user-content-[^"]*"><\/a>/g, "");
-    await writeFile(path, plain);
-    const converted = await runCommand(["pandoc", path, "--from=html", "--to=gfm", "--wrap=none"]);
-    if (converted.exitCode !== 0) {
-      throw new Error(`README conversion failed: ${converted.stderrText.trim()}`);
-    }
-    return converted.stdoutText;
-  } finally {
-    await rm(directory, { recursive: true });
-  }
+// Without these attributes pandoc writes Markdown links instead of raw HTML.
+function plainReadmeHtml(html: string): string {
+  return html
+    .replaceAll(' rel="nofollow noopener noreferrer"', "")
+    .replaceAll(/<a href="#[^"]*" id="user-content-[^"]*"><\/a>/g, "");
 }
 
 async function cratesMarkdown(
   target: PackageTarget,
-  get: (url: string, absent?: 404) => Promise<Response>,
+  get: ApiGet,
   runCommand: RunCommand,
 ): Promise<string> {
   const root = `https://crates.io/api/v1/crates/${encodeURIComponent(target.name)}`;
@@ -286,31 +270,15 @@ async function cratesMarkdown(
       return `${crate_id} ${req}${notes.length > 0 ? ` (${notes.join(", ")})` : ""}`;
     }),
     readme: readmeResponse.ok
-      ? await htmlToMarkdown(await readmeResponse.text(), runCommand)
+      ? await htmlToMarkdown(plainReadmeHtml(await readmeResponse.text()), runCommand)
       : undefined,
   });
 }
 
-export async function fetchPackageMarkdown(input: {
-  url: URL;
-  fetchImpl: HttpFetch;
-  runCommand: RunCommand;
-  userAgent: string;
-}): Promise<WebFetchHandlerResult> {
+export async function fetchPackageMarkdown(input: ApiHandlerInput): Promise<WebFetchHandlerResult> {
   const target = packageTarget(input.url);
   assert.ok(target !== undefined, `Not a package page: ${input.url}`);
-  const get = async (url: string, absent?: 404): Promise<Response> => {
-    const response = await input.fetchImpl(url, {
-      headers: { "User-Agent": input.userAgent },
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!response.ok && response.status !== absent) {
-      throw new Error(
-        `package registry request failed for ${url} with HTTP ${response.status}: ${(await response.text()).trim()}`,
-      );
-    }
-    return response;
-  };
+  const get = apiGet("package registry", input);
   const markdown = {
     npm: () => npmMarkdown(target, get),
     pypi: () => pypiMarkdown(target, get),

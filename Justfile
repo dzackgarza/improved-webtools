@@ -22,11 +22,11 @@ test-commit:
 test-push:
     @just -f ~/ai-review-ci/justfiles/bun.just -d . test-push
 
-[doc("Provision the documented HTML-rendering dependency on Ubuntu CI runners.")]
+[doc("Provision the documented HTML-rendering dependencies on Ubuntu CI runners.")]
 [private]
 ci-provision-webfetch:
     sudo apt-get update
-    sudo apt-get install -y --no-install-recommends w3m
+    sudo apt-get install -y --no-install-recommends w3m pandoc
 
 [doc("Run CI acceptance QC.")]
 [private]

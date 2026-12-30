@@ -124,6 +124,16 @@ A tool that truncates the page removes this choice and hides that it did.
 - **Package registries**: npm, PyPI and crates.io package and version pages are read from the registry API.
   The result holds the version, publish time, deprecation or yank notice, license, maintainers (npm and PyPI), links, every dependency and the README.
 
+- **Hacker News**: an item page (`news.ycombinator.com/item?id=N`) is read from the Algolia API.
+  The result holds the item, its poll options and the whole comment tree as nested lists.
+
+- **Stack Exchange**: a question page on any site of the network is read from the Stack Exchange API.
+  The result holds the question and every answer, highest score first, with the accepted answer marked.
+  Code blocks and `$...$` formulas are kept. Comments are not included, and the result says so.
+
+- **Hugging Face**: a model or dataset page is read from the Hub API.
+  The result holds the license, base models, task, library, downloads, likes, access, tags and the README.
+
 - **YouTube**: each caption line starts with its time in the video.
   Failure reports replace the `YTDLP_COOKIES_FILE` path with the variable's name.
 
@@ -183,7 +193,7 @@ That status does not provide the interactive challenge or handle it; search cove
 
 - **Commands**: `gh`, `w3m`, `curl` (generic HTTP transport uses curl structured write-out fields supported since curl 7.84.0; observed deployment hosts use curl 8.5.0 and repository CI uses unpinned `ubuntu-latest` system curl; curl preserves existing proxy/no-proxy behavior)
 
-- **Handlers**: `yt-dlp`, `uvx`, `pandoc` (arXiv sources and crates.io READMEs), Arctic Shift API (for Reddit), registry APIs of npm, PyPI and crates.io
+- **Handlers**: `yt-dlp`, `uvx`, `pandoc` (arXiv sources, crates.io READMEs, Hacker News and Stack Exchange posts), Arctic Shift API (for Reddit), registry APIs of npm, PyPI and crates.io, Algolia Hacker News API, Stack Exchange API, Hugging Face Hub API
 
 - **MCP**: Python 3.11+, `uv`, `fastmcp`
 

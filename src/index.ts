@@ -17,6 +17,16 @@ import {
 } from "./webfetch-handlers/domains/arxiv.ts";
 import { fetchGitHubContent, GITHUB_DOMAINS } from "./webfetch-handlers/domains/github.ts";
 import {
+  fetchHackerNewsMarkdown,
+  HACKERNEWS_DOMAINS,
+  isHackerNewsItem,
+} from "./webfetch-handlers/domains/hackernews.ts";
+import {
+  fetchHuggingFaceMarkdown,
+  HUGGINGFACE_DOMAINS,
+  isHuggingFaceCard,
+} from "./webfetch-handlers/domains/huggingface.ts";
+import {
   fetchPackageMarkdown,
   isPackagePage,
   PACKAGE_REGISTRY_DOMAINS,
@@ -27,6 +37,11 @@ import {
   REDDIT_DOMAINS,
   RedditCommentTreeUnavailableError,
 } from "./webfetch-handlers/domains/reddit.ts";
+import {
+  fetchStackExchangeMarkdown,
+  isStackExchangeQuestion,
+  STACKEXCHANGE_DOMAINS,
+} from "./webfetch-handlers/domains/stackexchange.ts";
 import {
   fetchWikipediaMarkdown,
   WIKIPEDIA_DOMAINS,
@@ -102,7 +117,7 @@ function diagnosticHeader(toolName: "websearch" | "webfetch"): string[] {
     "Diagnostic metadata is informational; reporting and other actions require separate authorization.",
   ];
 }
-const PACKAGE_REGISTRY_USER_AGENT = "opencode-improved-webfetch/1.0 (plugin)";
+const API_USER_AGENT = "opencode-improved-webfetch/1.0 (plugin)";
 const WIKIPEDIA_API_USER_AGENT = (
   process.env.WIKIPEDIA_API_USER_AGENT ?? "opencode-improved-webfetch/1.0 (plugin)"
 ).trim();
@@ -346,7 +361,7 @@ async function runCommand(
 }
 
 async function runW3MFromFile(bodyPath: string): Promise<CommandExecutionResult> {
-  const proc = Bun.spawn(["w3m", "-dump", "-T", "text/html"], {
+  const proc = Bun.spawn(["w3m", "-dump", "-T", "text/html", "-O", "UTF-8"], {
     stdin: Bun.file(bodyPath),
     stdout: "pipe",
     stderr: "pipe",
@@ -818,8 +833,34 @@ export const ImprovedWebSearchPlugin: Plugin = async ({ client }) => {
           url,
           fetchImpl: fetch,
           runCommand,
-          userAgent: PACKAGE_REGISTRY_USER_AGENT,
+          userAgent: API_USER_AGENT,
         }),
+    },
+    {
+      name: "hackernews",
+      domains: HACKERNEWS_DOMAINS,
+      supports: isHackerNewsItem,
+      handle: async ({ url }) =>
+        fetchHackerNewsMarkdown({ url, fetchImpl: fetch, runCommand, userAgent: API_USER_AGENT }),
+    },
+    {
+      name: "stackexchange",
+      domains: STACKEXCHANGE_DOMAINS,
+      supports: isStackExchangeQuestion,
+      handle: async ({ url }) =>
+        fetchStackExchangeMarkdown({
+          url,
+          fetchImpl: fetch,
+          runCommand,
+          userAgent: API_USER_AGENT,
+        }),
+    },
+    {
+      name: "huggingface",
+      domains: HUGGINGFACE_DOMAINS,
+      supports: isHuggingFaceCard,
+      handle: async ({ url }) =>
+        fetchHuggingFaceMarkdown({ url, fetchImpl: fetch, userAgent: API_USER_AGENT }),
     },
     {
       name: "github",

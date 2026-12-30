@@ -20,7 +20,11 @@ The most pressing work is:
 
 5. [PR #56 / Issue #49: Advanced handlers remain stranded](https://github.com/dzackgarza/improved-webtools/pull/56)
 
-   The pull request has remained open since July. It has failed checks and unresolved correctness findings. These include wrong domain routes, stale PDF cache data, and possible error-detail exposure. Triage the branch before adding more handler work.
+   ~~The pull request has remained open since July. It has failed checks and unresolved correctness findings. These include wrong domain routes, stale PDF cache data, and possible error-detail exposure. Triage the branch before adding more handler work.~~
+   **Correction (2026-12-30):** PR #56 is closed and its branch is retired. Its package registry, Hacker News, Stack Exchange and Hugging Face handlers were rewritten on main, with tests that use fixed data built from each API's published definition. Two tasks of #49 are open:
+
+   - Extract the text of a PDF with its formulas (requirements of #20 in the body of #49). Main saves the file under the `WEBFETCH_PDF_MAX_BYTES` limit and returns its path, so formulas are not readable in the result.
+   - Fetch one Hacker News item, one Stack Exchange question and one Hugging Face model through the `webfetch` tool against the live services, because fixed data cannot show that a service departs from its definition.
 
 6. [#51: CLI-first architecture](https://github.com/dzackgarza/improved-webtools/issues/51)
 
@@ -163,7 +167,7 @@ PR #56 triage can inspect findings while #47 and #48 proceed. It must not merge 
 - [ ] Trusted diagnostic output is proven in normal and debug modes.
 - [ ] Search returns available rows and exact degraded-state information.
 - [ ] Static and JavaScript fetch specimens return content or exact route diagnostics.
-- [ ] PR #56 has a source-backed disposition against #49.
+- [x] PR #56 has a source-backed disposition against #49 (2026-12-30: closed; see item 5 above).
 - [ ] The CLI-first architecture has an approved child plan.
 
 ## Decision Log
